@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <script>
+        window.L_DISABLE_3D = true;
+    </script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        html, body {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #e5e3df;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 100%;
+            width: 100%;
+            cursor: crosshair;
+        }
+
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+
+        .leaflet-tile {
+            visibility: inherit !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script>
+    var map = L.map('map', {
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
+        inertia: false,
+        zoomControl: true
+    }).setView([32.2211, 35.2544], 15);
+
+    L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+    }).addTo(map);
+
+    var deliveryMarker = null;
+
+    function refreshMap() {
+        map.invalidateSize();
+    }
+    window.addEventListener('load', refreshMap);
+    setTimeout(refreshMap, 200);
+    setTimeout(refreshMap, 500);
+
+    map.on('click', function(e) {
+        var lat = e.latlng.lat;
+        var lng = e.latlng.lng;
+
+        if (deliveryMarker) {
+            deliveryMarker.setLatLng(e.latlng);
+        } else {
+            deliveryMarker = L.marker(e.latlng).addTo(map);
+        }
+        if (window.javaApp) {
+            window.javaApp.setLocation(lat, lng);
+        } else if (typeof javaApp !== 'undefined') {
+            javaApp.setLocation(lat, lng);
+        }
+    });
+</script>
+</body>
+</html>
