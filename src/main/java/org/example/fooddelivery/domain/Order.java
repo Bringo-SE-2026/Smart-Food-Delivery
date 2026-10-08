@@ -1,0 +1,63 @@
+package org.example.fooddelivery.domain;
+import java.util.List;
+
+
+public class Order {
+    private int orderID;
+    private User customer;
+    private Restaurant restaurant;
+    private List <OrderItem> orderItemList;
+    private double totalPrice;
+    private OrderStatus orderStatus;
+    private double deliveryDistance;
+    private String deliveryAddress;
+    public Order(int orderID,User customer,Restaurant restaurant,List<OrderItem>orderItemList,
+                 double totalPrice,double deliveryDistance,String deliveryAddress)
+    {
+        this.orderID=orderID;
+        this.customer=customer;
+        this.restaurant=restaurant;
+        this.orderItemList=orderItemList;
+        this.totalPrice=totalPrice;
+        this.orderStatus=OrderStatus.PENDING;
+        this.deliveryDistance=deliveryDistance;
+        this.deliveryAddress=deliveryAddress;
+
+    }
+
+    public int getOrderID() {
+        return orderID;
+    }
+
+    public User getCustomer() {
+        return customer;
+    }
+
+    public Restaurant getRestaurant() {
+        return restaurant;
+    }
+
+    public List<OrderItem> getOrderItemList() {
+        return orderItemList;
+    }
+
+    public double getTotalPrice() {
+        return totalPrice;
+    }
+
+    public OrderStatus getOrderStatus() {
+        return orderStatus;
+    }
+
+    public double getDeliveryDistance() {
+        return deliveryDistance;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public void setOrderStatus(OrderStatus orderStatus) {
+        this.orderStatus = orderStatus;
+    }
+}

@@ -1,4 +1,6 @@
+
 module org.example.fooddelivery {
+    opens org.example.fooddelivery.service to org.junit.platform.commons;
     requires javafx.controls;
     requires javafx.fxml;
     requires javafx.web;
