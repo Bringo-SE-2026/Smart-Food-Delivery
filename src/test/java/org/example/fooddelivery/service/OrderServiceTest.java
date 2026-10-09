@@ -137,4 +137,100 @@ public class OrderServiceTest {
 
         verify(mockObserver, times(2)).update(order);
     }
+    @Test
+    void testCreateOrderWithNullCustomerThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(null, restaurant, items, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Customer cannot be null"));
+    }
+
+    @Test
+    void testCreateOrderWithNullRestaurantThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, null, items, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Restaurant cannot be null"));
+    }
+
+    @Test
+    void testCreateOrderWhenRestaurantIsClosedThrowsException() {
+        Restaurant closedRestaurant = new Restaurant(2, "ClosedPlace", false);
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, closedRestaurant, items, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Restaurant is currently closed"));
+    }
+
+    @Test
+    void testCreateOrderWithNullItemsThrowsException() {
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, null, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Order cannot be empty"));
+    }
+
+    @Test
+    void testCreateOrderWithNullAddressThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, items, 5.0, null);
+        });
+        assertTrue(exception.getMessage().contains("Invalid delivery address"));
+    }
+
+    @Test
+    void testCreateOrderWithBlankAddressThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, items, 5.0, "   ");
+        });
+        assertTrue(exception.getMessage().contains("Invalid delivery address"));
+    }
+
+    @Test
+    void testCreateOrderWithZeroOrNegativeDistanceThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, items, 0.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("outside the serviceable zone"));
+    }
+
+    @Test
+    void testCreateOrderWithNullMenuItemThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(null, 1));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Invalid menu item found in the order"));
+    }
+
+    @Test
+    void testCreateOrderWithInvalidQuantityThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 0));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
+        });
+        assertTrue(exception.getMessage().contains("Quantity must be greater than zero"));
+    }
+
+    @Test
+    void testCancelNonExistentOrderThrowsException() {
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.cancelOrder(99999);
+        });
+        assertTrue(exception.getMessage().contains("not found"));
+    }
 }
