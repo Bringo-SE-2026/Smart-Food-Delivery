@@ -1,11 +1,11 @@
 package org.example.fooddelivery.domain;
 import java.util.List;
 
-
 public class Order {
     private int orderID;
     private User customer;
     private Restaurant restaurant;
+    private Driver driver;
     private List <OrderItem> orderItemList;
     private double totalPrice;
     private OrderStatus orderStatus;
@@ -55,6 +55,14 @@ public class Order {
 
     public String getDeliveryAddress() {
         return deliveryAddress;
+    }
+
+    public Driver getDriver() {
+        return driver;
+    }
+
+    public void setDriver(Driver driver) {
+        this.driver = driver;
     }
 
     public void setOrderStatus(OrderStatus orderStatus) {
