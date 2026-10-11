@@ -3,9 +3,11 @@ package org.example.fooddelivery.service;
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
+import org.example.fooddelivery.service.strategy.PricingStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 public class OrderService {
@@ -27,7 +29,7 @@ public class OrderService {
     }
 
     public Order createOrder(User customer, Restaurant restaurant, List<OrderItem> items, double deliveryDistance, String deliveryAddress) {
-        if(customer == null) {
+        if (customer == null) {
             throw new IllegalArgumentException("Customer cannot be null.");
         }
         if (restaurant == null) {
@@ -70,7 +72,7 @@ public class OrderService {
             throw new IllegalArgumentException("Order total ($" + calculatedTotal + ") is below the minimum order value ($" + MINIMUM_ORDER_VALUE + ").");
         }
 
-        int orderId = UUID.randomUUID().hashCode();
+        int orderId = Math.abs(UUID.randomUUID().hashCode());
         Order newOrder = new Order(
                 orderId,
                 customer,
@@ -82,7 +84,6 @@ public class OrderService {
         );
 
         orderRepository.saveOrder(newOrder);
-
         notifyObservers(newOrder);
 
         return newOrder;
@@ -100,9 +101,68 @@ public class OrderService {
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
+        orderRepository.saveOrder(order);
 
         notifyObservers(order);
 
         return order;
+    }
+
+    public Order updateOrderStatus(int orderId, OrderStatus newStatus) {
+        Order order = orderRepository.findById(orderId);
+        if (order == null) {
+            throw new NoSuchElementException("Order with ID " + orderId + " not found.");
+        }
+
+        OrderStatus currentStatus = order.getOrderStatus();
+
+
+        if (currentStatus == OrderStatus.DELIVERED || currentStatus == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
+        }
+
+        if (!isValidTransition(currentStatus, newStatus)) {
+            throw new IllegalArgumentException("Invalid state transition from " + currentStatus + " to " + newStatus);
+        }
+
+        order.setOrderStatus(newStatus);
+        orderRepository.saveOrder(order);
+
+        notifyObservers(order);
+
+        return order;
+    }
+
+    private boolean isValidTransition(OrderStatus current, OrderStatus next) {
+        if (next == OrderStatus.CANCELLED) {
+            return current == OrderStatus.PENDING;
+        }
+
+        switch (current) {
+            case PENDING:
+                return next == OrderStatus.CONFIRMED;
+            case CONFIRMED:
+                return next == OrderStatus.PREPARING;
+            case PREPARING:
+                return next == OrderStatus.READY;
+            case READY:
+                return next == OrderStatus.OUT_FOR_DELIVERY;
+            case OUT_FOR_DELIVERY:
+                return next == OrderStatus.DELIVERED;
+            default:
+                return false;
+        }
+    }
+
+    public double calculateOrderTotal(int orderId, double distance, PricingStrategy strategy) {
+        Order order = orderRepository.findById(orderId);
+        if (order == null) {
+            throw new NoSuchElementException("Order not found with ID: " + orderId);
+        }
+
+        double finalPrice = strategy.calculateFinalPrice(order.getTotalAmount(), distance);
+        order.setFinalPrice(finalPrice);
+        orderRepository.saveOrder(order);
+        return finalPrice;
     }
 }
