@@ -10,6 +10,10 @@ public class Restaurant {
     private String name;
     private boolean isOpen;
     private List<MenuItem> menu;
+
+    public Restaurant(){
+
+    }
     public Restaurant(int id,String name,boolean isOpen){
         this.id = id;
         this.name = name;
@@ -28,7 +32,6 @@ public class Restaurant {
     public List<MenuItem> getMenu(){
         return menu;
     }
-
     public void addMenuItem(MenuItem item){
         this.menu.add(item);
     }
