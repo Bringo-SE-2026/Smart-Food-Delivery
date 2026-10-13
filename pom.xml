@@ -102,7 +102,7 @@
                     <execution>
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>org.example.fooddelivery/org.example.fooddelivery.HelloApplication</mainClass>
+                            <mainClass>org.example.fooddelivery.HelloApplication</mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>

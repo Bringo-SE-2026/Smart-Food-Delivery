@@ -5,6 +5,10 @@ public class MenuItem {
     private String name;
     private double price;
     private boolean isAvailable;
+
+    public MenuItem(){
+
+    }
     public MenuItem(int id,String name,double price,boolean isAvailable){
         this.id=id;
         this.name=name;

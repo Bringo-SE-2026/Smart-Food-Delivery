@@ -1,7 +1,7 @@
 package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
-import org.example.fooddelivery.persistence.OrderRepository;
+import org.example.fooddelivery.persistence.FirebaseOrderRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
 import org.example.fooddelivery.service.strategy.PricingStrategy;
 
@@ -11,10 +11,10 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 public class OrderService {
-    private final OrderRepository orderRepository;
+    private final FirebaseOrderRepository orderRepository;
     private final List<OrderObserver> observers = new ArrayList<>();
 
-    public OrderService(OrderRepository orderRepository) {
+    public OrderService(FirebaseOrderRepository orderRepository) {
         this.orderRepository = orderRepository;
     }
 
@@ -116,7 +116,6 @@ public class OrderService {
 
         OrderStatus currentStatus = order.getOrderStatus();
 
-
         if (currentStatus == OrderStatus.DELIVERED || currentStatus == OrderStatus.CANCELLED) {
             throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
         }
@@ -160,7 +159,8 @@ public class OrderService {
             throw new NoSuchElementException("Order not found with ID: " + orderId);
         }
 
-        double finalPrice = strategy.calculateFinalPrice(order.getTotalAmount(), distance);
+
+        double finalPrice = strategy.calculateFinalPrice(order.getTotalPrice(), distance);
         order.setFinalPrice(finalPrice);
         orderRepository.saveOrder(order);
         return finalPrice;
