@@ -10,7 +10,7 @@ import org.example.fooddelivery.domain.OrderStatus;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public class FirebaseOrderRepository {
+public class FirebaseOrderRepository implements OrderStorage {
 
     private static final Logger logger = Logger.getLogger(FirebaseOrderRepository.class.getName());
     private final Firestore db;
@@ -19,7 +19,7 @@ public class FirebaseOrderRepository {
         this.db = FirebaseInitializer.getDatabase();
     }
 
-
+    @Override
     public void saveOrder(Order order) {
         try {
             String idStr = String.valueOf(order.getOrderID());
@@ -29,7 +29,7 @@ public class FirebaseOrderRepository {
             logger.log(Level.SEVERE, "Failed to save order to Firebase", e);
         }
     }
-
+    @Override
     public Order findById(int orderId) {
         try {
             DocumentSnapshot snapshot = db.collection("orders")

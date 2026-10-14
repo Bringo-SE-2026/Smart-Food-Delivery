@@ -1,7 +1,7 @@
 package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
-import org.example.fooddelivery.persistence.FirebaseOrderRepository;
+import org.example.fooddelivery.persistence.OrderStorage;
 import org.example.fooddelivery.service.observer.OrderObserver;
 import org.example.fooddelivery.service.strategy.PricingStrategy;
 
@@ -11,10 +11,10 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 public class OrderService {
-    private final FirebaseOrderRepository orderRepository;
+    private final OrderStorage orderRepository;
     private final List<OrderObserver> observers = new ArrayList<>();
 
-    public OrderService(FirebaseOrderRepository orderRepository) {
+    public OrderService(OrderStorage orderRepository) {
         this.orderRepository = orderRepository;
     }
 
