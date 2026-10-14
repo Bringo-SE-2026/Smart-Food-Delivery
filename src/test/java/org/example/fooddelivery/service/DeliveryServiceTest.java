@@ -1,0 +1,79 @@
+package org.example.fooddelivery.service;
+
+import org.example.fooddelivery.domain.*;
+import org.example.fooddelivery.persistence.DriverRepository;
+import org.example.fooddelivery.service.strategy.DriverSelectionStrategy;
+import org.example.fooddelivery.service.strategy.NearestDriverStrategy;
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class DeliveryServiceTest {
+    @Test
+    void testOrderAlreadyHasDriver()
+    {
+        DriverRepository driverRepository=new DriverRepository();
+        DriverSelectionStrategy driverSelectionStrategy=new NearestDriverStrategy();
+        DeliveryService deliveryService=new DeliveryService(driverRepository,driverSelectionStrategy);
+
+        MenuItem menuItem=new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> orderItemList=new ArrayList<>();
+        orderItemList.add(new OrderItem(menuItem,3));
+        User customer=new User("Ahmad","123123", Role.Customer);
+        Restaurant restaurant=new Restaurant(1, "Burger King", true);
+        restaurant.addMenuItem(menuItem);
+        Order order=new Order(1,customer,restaurant,orderItemList,
+                60.0,5.0,"Nablus");
+
+        Driver driver1=new Driver(1,"Adam",4.0,10);
+        order.setDriver(driver1);
+        assertThrows(IllegalStateException.class, () -> {deliveryService.assignDriver(order);});
+    }
+
+    @Test
+    void testNoAvailableDrivers()
+    {
+        DriverRepository driverRepository=new DriverRepository();
+        DriverSelectionStrategy driverSelectionStrategy=new NearestDriverStrategy();
+        DeliveryService deliveryService=new DeliveryService(driverRepository,driverSelectionStrategy);
+
+        for (Driver driver : driverRepository.getAllDrivers()) {
+            driver.setAvailable(false);
+        }
+
+        MenuItem menuItem=new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> orderItemList=new ArrayList<>();
+        orderItemList.add(new OrderItem(menuItem,3));
+        User customer=new User("Ahmad","123123", Role.Customer);
+        Restaurant restaurant=new Restaurant(1, "Burger King", true);
+        restaurant.addMenuItem(menuItem);
+        Order order=new Order(1,customer,restaurant,orderItemList,
+                60.0,5.0,"Nablus");
+
+        assertThrows(IllegalStateException.class, () -> {deliveryService.assignDriver(order);});
+    }
+    @Test
+    void testAssignDriverSuccessfully()
+    {
+        DriverRepository driverRepository=new DriverRepository();
+        DriverSelectionStrategy driverSelectionStrategy=new NearestDriverStrategy();
+        DeliveryService deliveryService=new DeliveryService(driverRepository,driverSelectionStrategy);
+        List <Driver> driverList=driverRepository.getAllDrivers();
+        driverList.getFirst().setAvailable(false);
+        driverList.get(1).setAvailable(true);
+
+        MenuItem menuItem=new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> orderItemList=new ArrayList<>();
+        orderItemList.add(new OrderItem(menuItem,3));
+        User customer=new User("Ahmad","123123", Role.Customer);
+        Restaurant restaurant=new Restaurant(1, "Burger King", true);
+        restaurant.addMenuItem(menuItem);
+        Order order=new Order(1,customer,restaurant,orderItemList,
+                60.0,5.0,"Nablus");
+        deliveryService.assignDriver(order);
+        assertSame(driverList.get(1), order.getDriver());
+        assertFalse(driverList.get(1).isAvailable());
+    }
+}

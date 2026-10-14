@@ -4,7 +4,7 @@ import org.example.fooddelivery.domain.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class OrderRepository {
+public class OrderRepository implements OrderStorage {
     private List <Order> orderList=new ArrayList<>();
     public OrderRepository()
     {
@@ -23,14 +23,18 @@ public class OrderRepository {
     public List<Order> getAllOrders() {
         return new ArrayList<>(orderList);
     }
-    public void saveOrder(Order order)
-    {
-        if (findById(order.getOrderID())!= null)
-        {
-            throw new IllegalArgumentException("Order ID already exists");
+    @Override
+    public void saveOrder(Order order) {
+        for (int i = 0; i < orderList.size(); i++) {
+            if (orderList.get(i).getOrderID() == order.getOrderID()) {
+                orderList.set(i, order);
+                return;
+            }
         }
+
         orderList.add(order);
     }
+    @Override
     public Order findById(int orderID) {
         for (Order order : orderList) {
             if (order.getOrderID() == orderID) {
