@@ -8,7 +8,7 @@ public class FastestDriverStrategy implements DriverSelectionStrategy{
     @Override
     public Driver selectDriver(List<Driver> driverList)
     {
-        if(driverList.isEmpty())
+        if(driverList == null || driverList.isEmpty())
             return null;
         Driver fasterDriver=null;
         int firstIndex =0;

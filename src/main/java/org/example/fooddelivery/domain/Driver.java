@@ -7,6 +7,10 @@ public class Driver {
     private double distance;
     private double etaMinutes;
 
+    public Driver(){
+
+    }
+
     public Driver(int driverID,String driverName,double distance,double etaMinutes){
         this.driverID=driverID;
         this.driverName=driverName;
@@ -17,6 +21,15 @@ public class Driver {
 
     public int getDriverID() {
         return driverID;
+    }
+    public void setDriverID(int driverID) {
+        this.driverID = driverID;
+    }
+    public void setDriverName(String driverName) {
+        this.driverName = driverName;
+    }
+    public void setDistance(double distance) {
+        this.distance = distance;
     }
 
     public double getDistance() {
@@ -37,5 +50,9 @@ public class Driver {
 
     public void setAvailable(boolean available) {
         isAvailable = available;
+    }
+
+    public void setEtaMinutes(double etaMinutes) {
+        this.etaMinutes = etaMinutes;
     }
 }
