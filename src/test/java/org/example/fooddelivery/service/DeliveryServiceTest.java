@@ -61,7 +61,7 @@ public class DeliveryServiceTest {
         DriverSelectionStrategy driverSelectionStrategy=new NearestDriverStrategy();
         DeliveryService deliveryService=new DeliveryService(driverRepository,driverSelectionStrategy);
         List <Driver> driverList=driverRepository.getAllDrivers();
-        driverList.getFirst().setAvailable(false);
+        driverList.get(0).setAvailable(false);
         driverList.get(1).setAvailable(true);
 
         MenuItem menuItem=new MenuItem(1, "Burger", 20.0, true);

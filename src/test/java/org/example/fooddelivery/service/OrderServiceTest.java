@@ -233,4 +233,50 @@ public class OrderServiceTest {
         });
         assertTrue(exception.getMessage().contains("not found"));
     }
+
+    @Test
+    void testUpdateOrderStatusTransitions() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+        Order order = orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
+
+        assertEquals(OrderStatus.PENDING, order.getOrderStatus());
+
+        orderService.updateOrderStatus(order.getOrderID(), OrderStatus.CONFIRMED);
+        assertEquals(OrderStatus.CONFIRMED, order.getOrderStatus());
+
+        orderService.updateOrderStatus(order.getOrderID(), OrderStatus.PREPARING);
+        assertEquals(OrderStatus.PREPARING, order.getOrderStatus());
+
+        orderService.updateOrderStatus(order.getOrderID(), OrderStatus.READY);
+        assertEquals(OrderStatus.READY, order.getOrderStatus());
+
+        orderService.updateOrderStatus(order.getOrderID(), OrderStatus.OUT_FOR_DELIVERY);
+        assertEquals(OrderStatus.OUT_FOR_DELIVERY, order.getOrderStatus());
+
+        orderService.updateOrderStatus(order.getOrderID(), OrderStatus.DELIVERED);
+        assertEquals(OrderStatus.DELIVERED, order.getOrderStatus());
+
+        assertThrows(IllegalStateException.class, () ->
+                orderService.updateOrderStatus(order.getOrderID(), OrderStatus.CANCELLED));
+    }
+
+    @Test
+    void testInvalidStatusTransitionThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
+        Order order = orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
+        assertThrows(IllegalArgumentException.class, () ->
+                orderService.updateOrderStatus(order.getOrderID(), OrderStatus.READY));
+    }
+
+    @Test
+    void testCalculateOrderTotal() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 2));
+        Order order = orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
+
+        org.example.fooddelivery.service.strategy.PricingStrategy strategy =
+                new org.example.fooddelivery.service.strategy.NormalPricingStrategy();
+
+        double total = orderService.calculateOrderTotal(order.getOrderID(), 5.0, strategy);
+        assertEquals(37.5, total, 0.001);
+    }
 }

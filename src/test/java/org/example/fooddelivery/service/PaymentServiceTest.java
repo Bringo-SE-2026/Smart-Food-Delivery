@@ -64,6 +64,7 @@ public class PaymentServiceTest {
     {
         OrderRepository orderRepository = new OrderRepository();
         Order order = orderRepository.findById(1);
+        order.setPaid(false);
         order.setFinalPrice(90.0);
 
         PaymentService paymentService = new PaymentService(orderRepository);

@@ -8,7 +8,7 @@ public class NearestDriverStrategy implements DriverSelectionStrategy{
     @Override
     public Driver selectDriver(List<Driver> driverList)
     {
-        if(driverList.isEmpty())
+        if(driverList == null || driverList.isEmpty())
             return null;
         Driver nearestDriver=null;
         int firstIndex =0;

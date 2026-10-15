@@ -16,6 +16,9 @@ public class DeliveryService {
     }
     public void assignDriver(Order order)
     {
+        if (order == null) {
+            throw new IllegalArgumentException("Order cannot be null");
+        }
         if(order.getDriver()!=null)
         {
             throw new IllegalStateException("Order already has a driver");
@@ -27,6 +30,9 @@ public class DeliveryService {
         }
         driver.setAvailable(false);
         order.setDriver(driver);
+    }
+    public void setDriverSelectionStrategy(DriverSelectionStrategy driverSelectionStrategy) {
+        this.driverSelectionStrategy = driverSelectionStrategy;
     }
 
 }
