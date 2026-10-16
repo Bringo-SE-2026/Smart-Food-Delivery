@@ -5,6 +5,9 @@ import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.strategy.DriverSelectionStrategy;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class DeliveryService {
     private DriverRepository driverRepository;
     private DriverSelectionStrategy driverSelectionStrategy;
@@ -23,10 +26,18 @@ public class DeliveryService {
         {
             throw new IllegalStateException("Order already has a driver");
         }
-        Driver driver=driverSelectionStrategy.selectDriver(driverRepository.getAllDrivers());
+        List<Driver> eligibleDrivers = new ArrayList<>();
+        for(Driver driver:driverRepository.getAllDrivers())
+        {
+            if(driver.isAvailable()&&driver.canDeliver(order))
+            {
+                eligibleDrivers.add(driver);
+            }
+        }
+        Driver driver=driverSelectionStrategy.selectDriver(eligibleDrivers);
         if(driver==null)
         {
-            throw new IllegalStateException("No available drivers");
+            throw new IllegalStateException("No eligible drivers available");
         }
         driver.setAvailable(false);
         order.setDriver(driver);
