@@ -55,4 +55,7 @@ public class Driver {
     public void setEtaMinutes(double etaMinutes) {
         this.etaMinutes = etaMinutes;
     }
+    public boolean canDeliver(Order order) {
+        return order != null && Double.isFinite(order.getDeliveryDistance()) && order.getDeliveryDistance() > 0;
+    }
 }

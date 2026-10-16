@@ -76,4 +76,23 @@ public class DeliveryServiceTest {
         assertSame(driverList.get(1), order.getDriver());
         assertFalse(driverList.get(1).isAvailable());
     }
+    @Test
+    void testAssignDriverSkipsIneligibleNearestDriver() {
+        DriverRepository driverRepository = new DriverRepository();
+        DriverSelectionStrategy strategy = new NearestDriverStrategy();
+        DeliveryService deliveryService = new DeliveryService(driverRepository, strategy);
+
+        List<Driver> drivers = driverRepository.getAllDrivers();
+
+        MenuItem menuItem = new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> items = new ArrayList<>();
+        items.add(new OrderItem(menuItem, 3));
+
+        Order order = new Order(1, null, null, items,
+                60.0, 10.0, "Nablus");
+
+        deliveryService.assignDriver(order);
+
+        assertSame(drivers.get(1), order.getDriver());
+    }
 }
