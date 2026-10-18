@@ -24,6 +24,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.example.fooddelivery.service.strategy.PricingStrategy;
+import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,7 +53,7 @@ public class MenuController {
 
     private final Map<MenuItem, Integer> cart = new HashMap<>();
     private final ObservableList<String> cartDisplayList = FXCollections.observableArrayList();
-    private final double deliveryFee = 3.00;
+    private final PricingStrategy pricingStrategy = new NormalPricingStrategy();
     private final double defaultDeliveryDistance = 3.5;
 
     @FXML
@@ -139,9 +141,15 @@ public class MenuController {
                 .mapToDouble(e -> e.getKey().getPrice() * e.getValue())
                 .sum();
 
+        double total = cart.isEmpty() ? 0.0 : pricingStrategy.calculateFinalPrice(subtotal,
+                defaultDeliveryDistance
+        );
+
+        double deliveryFee = total - subtotal;
+
         lblSubtotal.setText(String.format("$%.2f", subtotal));
         lblDeliveryFee.setText(String.format("$%.2f", deliveryFee));
-        lblTotal.setText(String.format("$%.2f", subtotal > 0 ? (subtotal + deliveryFee) : 0.0));
+        lblTotal.setText(String.format("$%.2f", total));
     }
 
     @FXML
@@ -154,11 +162,14 @@ public class MenuController {
         }
 
         List<OrderItem> orderItems = new ArrayList<>();
+
         for (Map.Entry<MenuItem, Integer> entry : cart.entrySet()) {
             orderItems.add(new OrderItem(entry.getKey(), entry.getValue()));
         }
 
-        String address = (currentUser != null && currentUser.getAddress() != null && !currentUser.getAddress().trim().isEmpty())
+        String address = (currentUser != null
+                && currentUser.getAddress() != null
+                && !currentUser.getAddress().trim().isEmpty())
                 ? currentUser.getAddress()
                 : "Downtown, Main Street, Nablus";
 
@@ -168,7 +179,8 @@ public class MenuController {
                     currentRestaurant,
                     orderItems,
                     defaultDeliveryDistance,
-                    address
+                    address,
+                    pricingStrategy
             );
 
             showSuccessAlert(placedOrder);
@@ -178,7 +190,6 @@ public class MenuController {
             lblCartError.setText(ex.getMessage());
         }
     }
-
     private void showSuccessAlert(Order order) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Order Placed Successfully!");
@@ -188,7 +199,7 @@ public class MenuController {
                 order.getOrderID(),
                 order.getRestaurant().getName(),
                 order.getOrderStatus(),
-                order.getTotalPrice(),
+                order.getFinalPrice(),
                 order.getDeliveryAddress()
         ));
         alert.showAndWait();

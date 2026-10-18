@@ -112,7 +112,12 @@ public class LoginController implements Initializable {
         URL screenUrl = getClass().getResource(fxmlPath);
         if (screenUrl != null) {
             try {
-                Parent root = FXMLLoader.load(screenUrl);
+                FXMLLoader loader = new FXMLLoader(screenUrl);
+                Parent root = loader.load();
+
+                if (loader.getController() instanceof CustomerDashboardController controller) {
+                    controller.setCurrentUser(user);
+                }
                 Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
                 stage.setTitle(title);
                 stage.setScene(new Scene(root, 900, 550));
