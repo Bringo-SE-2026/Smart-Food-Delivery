@@ -10,8 +10,11 @@ import org.example.fooddelivery.domain.User;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class FirebaseUserRepository {
+    private static final Logger LOGGER = Logger.getLogger(FirebaseUserRepository.class.getName());
     private final Firestore db;
 
     public FirebaseUserRepository() {
@@ -23,15 +26,32 @@ public class FirebaseUserRepository {
             Map<String, Object> data = new HashMap<>();
             data.put("username", user.getUsername());
             data.put("password", user.getPassword());
-            data.put("role", user.getRole().name());
+            data.put("role", user.getRole() != null ? user.getRole().name() : "Customer");
+
+            if (user.getFullName() != null) {
+                data.put("fullName", user.getFullName());
+            }
+            if (user.getPhone() != null) {
+                data.put("phone", user.getPhone());
+            }
+            if (user.getLatitude() != null) {
+                data.put("latitude", user.getLatitude());
+            }
+            if (user.getLongitude() != null) {
+                data.put("longitude", user.getLongitude());
+            }
+            if (user.getAddress() != null) {
+                data.put("address", user.getAddress());
+            }
 
             ApiFuture<WriteResult> result = db.collection("users")
                     .document(user.getUsername())
                     .set(data);
 
             result.get();
+            System.out.println("🔥 [Firebase] User saved successfully in Firestore: " + user.getUsername());
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Failed to save user in Firebase", e);
         }
     }
 
@@ -44,11 +64,25 @@ public class FirebaseUserRepository {
             if (document.exists()) {
                 String pass = document.getString("password");
                 String roleStr = document.getString("role");
-                Role role = Role.valueOf(roleStr);
-                return new User(username, pass, role);
+                Role role = Role.Customer;
+                try {
+                    if (roleStr != null) {
+                        role = Role.valueOf(roleStr);
+                    }
+                } catch (IllegalArgumentException ex) {
+                    role = Role.Customer;
+                }
+
+                User user = new User(username, pass, role);
+                user.setFullName(document.getString("fullName"));
+                user.setPhone(document.getString("phone"));
+                user.setLatitude(document.getDouble("latitude"));
+                user.setLongitude(document.getDouble("longitude"));
+                user.setAddress(document.getString("address"));
+                return user;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "User not found in Firebase or connection error: " + username);
         }
         return null;
     }
