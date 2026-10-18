@@ -1,0 +1,549 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.lang.String?>
+<?import javafx.collections.FXCollections?>
+<?import javafx.geometry.Rectangle2D?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Line?>
+<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.transform.Scale?>
+
+<!-- Scene Builder ready. Pure JavaFX controls. Connect an optional controller later. -->
+
+<AnchorPane fx:id="restaurantsRoot" maxHeight="550.0" maxWidth="900.0" minHeight="550.0" minWidth="900.0" prefHeight="550.0" prefWidth="900.0" styleClass="app-root" stylesheets="@restaurants.css" xmlns="http://javafx.com/javafx/17.0.2-ea" xmlns:fx="http://javafx.com/fxml/1">
+  
+
+  <children>
+    <Pane fx:id="sidebar" layoutX="0" layoutY="0" prefHeight="550" prefWidth="155" styleClass="sidebar">
+      <children>
+        <ImageView fx:id="sidebarLogo" fitHeight="57" fitWidth="62" layoutX="47" layoutY="19" preserveRatio="false" smooth="true">
+          <image>
+            <Image url="@assets/bringo_logo.png" />
+          </image>
+          <viewport>
+            <Rectangle2D height="745" minX="305" minY="37" width="820" />
+          </viewport>
+        </ImageView>
+        <Label fx:id="brandName" alignment="CENTER" layoutX="21" layoutY="78" prefHeight="30" prefWidth="114" styleClass="brand" text="BRINGO" />
+        <Button fx:id="navHome" layoutX="12" layoutY="126" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Home" />
+        <Pane layoutX="27" layoutY="134" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M3 10 L12 2 L21 10 L21 22 L15 22 L15 15 L9 15 L9 22 L3 22 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="navRestaurants" layoutX="12" layoutY="166" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-active" text="Restaurants" />
+        <Pane layoutX="27" layoutY="174" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M3 2 L3 9 Q6 12 9 9 L9 2 M6 2 L6 23 M18 2 Q13 5 14 14 L19 14 M19 2 L19 23" fill="TRANSPARENT" stroke="#092535" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="navMyOrders" layoutX="12" layoutY="210" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="My Orders" />
+        <Pane layoutX="27" layoutY="218" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M8 4 L4 4 L4 23 L20 23 L20 4 L16 4 M9 2 L15 2 L15 6 L9 6 Z M8 11 L16 11 M8 16 L16 16" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="navCart" layoutX="12" layoutY="254" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Cart" />
+        <Pane layoutX="27" layoutY="262" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M1 3 L4 3 L7 17 L20 17 L23 7 L5 7 M8 21 A1.5 1.5 0 1 0 8.1 21 M19 21 A1.5 1.5 0 1 0 19.1 21" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="navProfile" layoutX="12" layoutY="298" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Profile" />
+        <Pane layoutX="27" layoutY="306" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Label fx:id="cartCount" alignment="CENTER" layoutX="103" layoutY="259" mouseTransparent="true" prefHeight="25" prefWidth="24" styleClass="cart-count" text="3" />
+        <Line endX="138" endY="390" startX="22" startY="390" stroke="#365460" />
+        <Button fx:id="logoutButton" layoutX="12" layoutY="403" mnemonicParsing="false" prefHeight="38" prefWidth="132" styleClass="nav-button" text="Logout" />
+        <Pane layoutX="27" layoutY="411" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M12 3 L3 3 L3 23 L12 23 M9 13 L24 13 M19 8 L24 13 L19 18" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+      </children>
+    </Pane>
+    <Pane fx:id="mainPanel" layoutX="155" layoutY="5" prefHeight="540" prefWidth="740" styleClass="main-panel">
+      <children>
+        <Label fx:id="pageTitle" layoutX="18" layoutY="11" prefHeight="40" prefWidth="500" styleClass="page-title" text="Available Restaurants" />
+        <Label fx:id="subtitleLabel" layoutX="20" layoutY="51" prefHeight="22" prefWidth="430" styleClass="subtitle" text="Find your next favorite meal" />
+        <Button fx:id="locationButton" layoutX="526" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="117" styleClass="location-button" text="Nablus" />
+        <Pane layoutX="537" layoutY="28" mouseTransparent="true" prefHeight="14" prefWidth="14">
+          <children>
+            <SVGPath content="M12 23 Q2 12 5 6 Q8 -1 15 2 Q26 6 12 23 Z M12 7 A3 3 0 1 0 12.1 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.5833333333333334" y="0.5833333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Pane layoutX="620" layoutY="29" mouseTransparent="true" prefHeight="13" prefWidth="13">
+          <children>
+            <SVGPath content="M5 8 L12 15 L19 8" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.5416666666666666" y="0.5416666666666666" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="notificationsButton" layoutX="658" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="32" styleClass="icon-button" text="" />
+        <Pane layoutX="665" layoutY="25" mouseTransparent="true" prefHeight="21" prefWidth="21">
+          <children>
+            <SVGPath content="M3 19 L21 19 Q18 16 18 9 Q18 3 12 3 Q6 3 6 9 Q6 16 3 19 Z M10 22 Q12 24 14 22 M12 1 L12 3" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.875" y="0.875" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Circle centerX="683" centerY="23" fill="#F3AE29" mouseTransparent="true" radius="3.6" />
+        <Button fx:id="profileButton" layoutX="704" layoutY="19" mnemonicParsing="false" prefHeight="31" prefWidth="31" styleClass="avatar-button" text="" />
+        <Pane layoutX="711" layoutY="25" mouseTransparent="true" prefHeight="17" prefWidth="17">
+          <children>
+            <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#817360" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.7083333333333334" y="0.7083333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <TextField fx:id="searchField" layoutX="18" layoutY="119" prefHeight="39" prefWidth="710" promptText="Search restaurants or cuisines..." styleClass="search-field" />
+        <Pane layoutX="31" layoutY="129" mouseTransparent="true" prefHeight="19" prefWidth="19">
+          <children>
+            <SVGPath content="M10 2 A8 8 0 1 0 10.1 2 M16 16 L23 23" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.7916666666666666" y="0.7916666666666666" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Button fx:id="searchButton" layoutX="630" layoutY="123" mnemonicParsing="false" prefHeight="31" prefWidth="94" styleClass="gold-button" text="Search" />
+        <ToggleButton fx:id="categoryAll" layoutX="18" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="62" selected="true" style="-fx-padding: 0;" styleClass="category-button" text="All">
+          <toggleGroup>
+            <ToggleGroup fx:id="categoryGroup" />
+          </toggleGroup>
+        </ToggleButton>
+        <ToggleButton fx:id="categoryFastFood" layoutX="90" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="104" selected="false" styleClass="category-button" text="Fast Food" toggleGroup="$categoryGroup" />
+        <Pane layoutX="101" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
+          <children>
+            <SVGPath content="M2 10 Q2 1 12 1 Q22 1 22 10 Z M1 13 L23 13 M2 17 L22 17 M3 20 Q3 23 6 23 L18 23 Q21 23 21 20 Z M8 5 L8 6 M15 5 L15 6" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.8333333333333334" y="0.8333333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <ToggleButton fx:id="categoryPizza" layoutX="204" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="82" selected="false" styleClass="category-button" text="Pizza" toggleGroup="$categoryGroup" />
+        <Pane layoutX="215" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
+          <children>
+            <SVGPath content="M3 23 L12 2 Q21 5 23 13 Z M12 6 Q17 7 20 12 M10 14 L10 15 M15 14 L15 15 M7 19 L7 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.8333333333333334" y="0.8333333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <ToggleButton fx:id="categoryAsian" layoutX="296" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="87" selected="false" styleClass="category-button" text="Asian" toggleGroup="$categoryGroup" />
+        <Pane layoutX="307" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
+          <children>
+            <SVGPath content="M2 13 L22 13 Q20 23 12 23 Q4 23 2 13 Z M1 10 L23 10 M9 8 L16 1 M14 8 L21 1 M5 7 Q3 5 6 2" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.8333333333333334" y="0.8333333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <ToggleButton fx:id="categoryChicken" layoutX="393" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="96" selected="false" styleClass="category-button" text="Chicken" toggleGroup="$categoryGroup" />
+        <Pane layoutX="404" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
+          <children>
+            <SVGPath content="M10 14 Q3 12 8 5 Q13 -1 20 4 Q26 10 18 15 Q14 17 12 16 L7 22 Q3 26 1 22 Q0 19 3 18 Q0 15 3 14 Q6 12 7 16 Z" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.8333333333333334" y="0.8333333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <ToggleButton fx:id="categoryHealthy" layoutX="499" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="94" selected="false" styleClass="category-button" text="Healthy" toggleGroup="$categoryGroup" />
+        <Pane layoutX="510" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
+          <children>
+            <SVGPath content="M12 22 L12 13 Q12 2 23 2 Q24 13 12 17 M12 22 L12 13 Q11 3 1 2 Q0 13 12 17 M12 17 L20 6 M12 17 L4 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.8333333333333334" y="0.8333333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <ComboBox fx:id="sortComboBox" layoutX="603" layoutY="171" prefHeight="37" prefWidth="125" styleClass="sort-combo" value="Top rated">
+          
+  
+          <items>
+            <FXCollections fx:factory="observableArrayList">
+              
+    
+              <String fx:value="Top rated" />
+              <String fx:value="Fastest delivery" />
+              <String fx:value="Lowest fee" />
+              <String fx:value="Name A–Z" />
+              
+  
+            </FXCollections>
+          </items>
+          
+
+        </ComboBox>
+        <Pane layoutX="614" layoutY="182" mouseTransparent="true" prefHeight="17" prefWidth="17">
+          <children>
+            <SVGPath content="M2 5 L22 5 M2 12 L22 12 M2 19 L22 19 M7 2 L7 8 M17 9 L17 15 M9 16 L9 22" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+              <transforms>
+                <Scale x="0.7083333333333334" y="0.7083333333333334" />
+              </transforms>
+            </SVGPath>
+          </children>
+        </Pane>
+        <Pane fx:id="cardBurgerHouse" layoutX="18" layoutY="225" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="burgerHouseImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="210" minX="306" minY="414" width="170" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="nameBurgerHouse" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Burger House" />
+            <Label fx:id="statusBurgerHouse" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisineBurgerHouse" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Fast Food" />
+            <SVGPath fx:id="starBurgerHouse" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingBurgerHouse" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.6" />
+            <Label fx:id="reviewsBurgerHouse" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(792)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaBurgerHouse" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="25–30 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feeBurgerHouse" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="1.50 JOD" />
+            <Button fx:id="viewMenuBurgerHouse" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+        <Pane fx:id="cardPizzaTown" layoutX="258" layoutY="225" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="pizzaTownImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="210" minX="734" minY="414" width="168" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="namePizzaTown" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Pizza Town" />
+            <Label fx:id="statusPizzaTown" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisinePizzaTown" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Pizza" />
+            <SVGPath fx:id="starPizzaTown" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingPizzaTown" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.3" />
+            <Label fx:id="reviewsPizzaTown" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(506)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaPizzaTown" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="25–35 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feePizzaTown" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="1.00 JOD" />
+            <Button fx:id="viewMenuPizzaTown" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+        <Pane fx:id="cardSushiWorld" layoutX="498" layoutY="225" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="sushiWorldImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="210" minX="1150" minY="414" width="175" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="nameSushiWorld" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Sushi World" />
+            <Label fx:id="statusSushiWorld" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisineSushiWorld" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Asian" />
+            <SVGPath fx:id="starSushiWorld" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingSushiWorld" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.8" />
+            <Label fx:id="reviewsSushiWorld" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(320)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaSushiWorld" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="30–40 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feeSushiWorld" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="2.00 JOD" />
+            <Button fx:id="viewMenuSushiWorld" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+        <Pane fx:id="cardChickenLand" layoutX="18" layoutY="375" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="chickenLandImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="215" minX="306" minY="663" width="170" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="nameChickenLand" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Chicken Land" />
+            <Label fx:id="statusChickenLand" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisineChickenLand" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Chicken" />
+            <SVGPath fx:id="starChickenLand" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingChickenLand" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.2" />
+            <Label fx:id="reviewsChickenLand" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(435)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaChickenLand" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="25–30 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feeChickenLand" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="1.50 JOD" />
+            <Button fx:id="viewMenuChickenLand" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+        <Pane fx:id="cardPastaCorner" layoutX="258" layoutY="375" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="pastaCornerImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="215" minX="734" minY="663" width="168" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="namePastaCorner" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Pasta Corner" />
+            <Label fx:id="statusPastaCorner" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisinePastaCorner" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Italian" />
+            <SVGPath fx:id="starPastaCorner" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingPastaCorner" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.5" />
+            <Label fx:id="reviewsPastaCorner" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(284)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaPastaCorner" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="30–40 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feePastaCorner" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="1.00 JOD" />
+            <Button fx:id="viewMenuPastaCorner" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+        <Pane fx:id="cardHealthyBowl" layoutX="498" layoutY="375" prefHeight="134" prefWidth="230" styleClass="restaurant-card">
+          <children>
+            <ImageView fx:id="healthyBowlImage" fitHeight="122" fitWidth="92" layoutX="6" layoutY="6" preserveRatio="false" smooth="true">
+              <image>
+                <Image url="@assets/restaurant_photos.png" />
+              </image>
+              <viewport>
+                <Rectangle2D height="215" minX="1150" minY="663" width="175" />
+              </viewport>
+              <clip>
+                <Rectangle arcHeight="13" arcWidth="13" height="122" width="92" />
+              </clip>
+            </ImageView>
+            <Label fx:id="nameHealthyBowl" layoutX="106" layoutY="10" prefHeight="20" prefWidth="118" styleClass="restaurant-name" text="Healthy Bowl" />
+            <Label fx:id="statusHealthyBowl" alignment="CENTER" layoutX="194" layoutY="33" prefHeight="17" prefWidth="30" styleClass="open-badge" text="Open" />
+            <Label fx:id="cuisineHealthyBowl" layoutX="106" layoutY="32" prefHeight="17" prefWidth="84" styleClass="cuisine" text="Healthy" />
+            <SVGPath fx:id="starHealthyBowl" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="106" layoutY="55" mouseTransparent="true" />
+            <Label fx:id="ratingHealthyBowl" layoutX="123" layoutY="53" prefHeight="19" prefWidth="23" styleClass="rating" text="4.7" />
+            <Label fx:id="reviewsHealthyBowl" layoutX="147" layoutY="53" prefHeight="19" prefWidth="50" styleClass="review-count" text="(198)" />
+            <Pane layoutX="106" layoutY="78" mouseTransparent="true" prefHeight="11" prefWidth="11">
+              <children>
+                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#759BC9" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.4583333333333333" y="0.4583333333333333" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="etaHealthyBowl" layoutX="120" layoutY="74" prefHeight="20" prefWidth="53" styleClass="delivery" text="20–30 min" />
+            <Pane layoutX="174" layoutY="78" mouseTransparent="true" prefHeight="12" prefWidth="12">
+              <children>
+                <SVGPath content="M5 16 A4 4 0 1 0 5.1 16 M19 16 A4 4 0 1 0 19.1 16 M5 20 L10 9 L16 9 L19 20 M10 9 L14 20 L5 20 M8 5 L12 5 M16 9 L17 4 L21 4" fill="TRANSPARENT" stroke="#557C9F" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5" y="0.5" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+            <Label fx:id="feeHealthyBowl" layoutX="189" layoutY="74" prefHeight="20" prefWidth="37" styleClass="delivery-fee" text="1.50 JOD" />
+            <Button fx:id="viewMenuHealthyBowl" layoutX="105" layoutY="100" mnemonicParsing="false" prefHeight="28" prefWidth="119" styleClass="menu-button" text="View Menu" />
+            <Pane layoutX="207" layoutY="107" mouseTransparent="true" prefHeight="14" prefWidth="14">
+              <children>
+                <SVGPath content="M2 12 L22 12 M16 6 L22 12 L16 18" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                  <transforms>
+                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
+                  </transforms>
+                </SVGPath>
+              </children>
+            </Pane>
+          </children>
+        </Pane>
+      </children>
+    </Pane>
+  </children>
+</AnchorPane>

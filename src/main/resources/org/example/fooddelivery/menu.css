@@ -1,0 +1,207 @@
+
+.menu-dialog-root {
+    -fx-background-color: #0B222E;
+    -fx-font-family: "Segoe UI", sans-serif;
+}
+
+.menu-top-header {
+    -fx-background-color: #061C26;
+    -fx-border-color: #1A3E50;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.menu-restaurant-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #FFFFFF;
+}
+
+.menu-status-badge {
+    -fx-background-color: #10B981;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10px;
+    -fx-font-weight: 800;
+    -fx-padding: 2px 7px;
+    -fx-background-radius: 10px;
+}
+
+.menu-min-order {
+    -fx-font-size: 11px;
+    -fx-text-fill: #94A3B8;
+}
+
+
+.menu-content-area {
+    -fx-background-color: #0B222E;
+}
+
+.menu-section-header {
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #F3AE29;
+}
+
+.menu-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.menu-item-card {
+    -fx-background-color: #0E2C3D;
+    -fx-padding: 8px 12px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-color: #1B455B;
+    -fx-border-width: 1px;
+}
+
+.menu-item-card:hover {
+    -fx-border-color: #F3AE29;
+    -fx-background-color: #12364A;
+}
+
+.item-name {
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #FFFFFF;
+}
+
+.item-price {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #F3AE29;
+}
+
+.btn-add-item {
+    -fx-background-color: #F3AE29;
+    -fx-text-fill: #062330;
+    -fx-font-weight: 800;
+    -fx-font-size: 11px;
+    -fx-padding: 5px 12px;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.btn-add-item:hover {
+    -fx-background-color: #FFC043;
+}
+
+
+.custom-spinner {
+    -fx-background-color: #071D27;
+    -fx-background-radius: 6px;
+    -fx-border-color: #1B455B;
+    -fx-border-radius: 6px;
+}
+
+.custom-spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-alignment: CENTER;
+    -fx-font-weight: 700;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+}
+
+
+.menu-cart-sidebar {
+    -fx-background-color: #071E29;
+    -fx-border-color: #1A3E50;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.menu-cart-header {
+    -fx-font-size: 15px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #FFFFFF;
+}
+
+.cart-badge-icon {
+    -fx-font-size: 13px;
+}
+
+.menu-cart-list {
+    -fx-background-color: #0A2635;
+    -fx-border-color: #1B455B;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.menu-cart-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-padding: 6px 8px;
+    -fx-border-color: #143547;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.menu-cart-list .list-cell:empty {
+    -fx-border-width: 0;
+}
+
+
+.menu-summary-box {
+    -fx-background-color: #0A2635;
+    -fx-padding: 10px;
+    -fx-background-radius: 6px;
+    -fx-border-color: #1B455B;
+    -fx-border-radius: 6px;
+}
+
+.summary-text {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 11px;
+}
+
+.summary-value {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+}
+
+.summary-separator {
+    -fx-background-color: #1A3E50;
+}
+
+.summary-total-label {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+}
+
+.summary-total-value {
+    -fx-text-fill: #F3AE29;
+    -fx-font-size: 14px;
+    -fx-font-weight: 800;
+}
+
+
+.gold-order-button {
+    -fx-background-color: #F3AE29;
+    -fx-text-fill: #062330;
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.gold-order-button:hover {
+    -fx-background-color: #FFC043;
+}
+
+.menu-cart-error {
+    -fx-text-fill: #F87171;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+}
+
+.scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 6px;
+}
+
+.scroll-bar:vertical .thumb {
+    -fx-background-color: #1B455B;
+    -fx-background-radius: 4px;
+}

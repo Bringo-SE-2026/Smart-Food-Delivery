@@ -1,0 +1,42 @@
+/* BRINGO Restaurants — 900 x 550. All styling is local; no network resources. */
+.app-root { -fx-background-color: #021e2c; -fx-font-family: "Arial"; -fx-font-size: 11px; }
+.sidebar { -fx-background-color: linear-gradient(to bottom right, #062a38, #001c29); }
+.main-panel { -fx-background-color: #fdfcf9; -fx-background-radius: 15; }
+.label { -fx-text-fill: #0a1c2c; }
+.button, .toggle-button, .combo-box { -fx-cursor: hand; -fx-background-insets: 0; -fx-font-size: 11px; }
+.button, .toggle-button { -fx-padding: 0; }
+.button:focused, .toggle-button:focused, .combo-box:focused { -fx-border-color: #bd8724; -fx-border-width: 1; -fx-border-radius: 9; }
+.brand { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: white; }
+.nav-button, .nav-active { -fx-background-color: transparent; -fx-text-fill: white; -fx-alignment: center-left; -fx-padding: 0 0 0 47; -fx-font-size: 12px; -fx-background-radius: 9; }
+.nav-active { -fx-background-color: linear-gradient(to right,#f8b52d,#eeaa22); -fx-text-fill: #081d29; -fx-font-weight: bold; }
+.nav-button:hover { -fx-background-color: #13394b; }
+.cart-count { -fx-background-color: #f3b32a; -fx-background-radius: 30; -fx-font-size: 12px; -fx-font-weight: bold; }
+.page-title { -fx-font-family: "Serif"; -fx-font-size: 28px; -fx-font-weight: bold; }
+.subtitle { -fx-font-size: 14px; -fx-text-fill: #96a8bc; }
+.location-button { -fx-background-color: #faf8f5; -fx-background-radius: 10; -fx-border-color: #eae6e0; -fx-border-radius: 10; -fx-font-size: 12px; -fx-font-weight: bold; }
+.icon-button { -fx-background-color: transparent; }
+.avatar-button { -fx-background-color: #f5e7ce; -fx-background-radius: 30; }
+.search-field { -fx-background-color: white; -fx-border-color: #dfe5ed; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 0 107 0 44; -fx-prompt-text-fill: #96aac4; -fx-font-size: 12px; -fx-effect: dropshadow(gaussian, rgba(15,30,40,0.045), 8, 0, 0, 3); }
+.search-field:focused { -fx-border-color: #d9a53a; }
+.gold-button, .menu-button { -fx-background-color: linear-gradient(to right,#f5af23,#f2b332); -fx-background-radius: 8; -fx-text-fill: #091b28; -fx-font-size: 12px; -fx-font-weight: bold; }
+.gold-button:hover, .menu-button:hover { -fx-background-color: #ffc64b; }
+.menu-button { -fx-font-size: 11px; -fx-padding: 0 14 0 0; }
+.category-button { -fx-background-color: #faf8f5; -fx-background-radius: 10; -fx-border-color: #edeae6; -fx-border-radius: 10; -fx-font-size: 10.6px; -fx-padding: 0 0 0 28; }
+.category-button:hover { -fx-background-color: #f8efdf; }
+.category-button:selected { -fx-background-color: #f5b12b; -fx-border-color: #f5b12b; -fx-text-fill: #081d29; }
+.sort-combo { -fx-background-color: #fdfcfb; -fx-background-radius: 10; -fx-border-color: #dfe4ec; -fx-border-radius: 10; -fx-padding: 0 0 0 23; -fx-font-size: 10.5px; }
+.sort-combo > .list-cell { -fx-text-fill: #0a1c2c; -fx-padding: 0 0 0 8; }
+.sort-combo > .arrow-button { -fx-padding: 0 10 0 7; -fx-background-color: transparent; }
+.sort-combo .arrow { -fx-background-color: #092535; }
+.combo-box-popup .list-view { -fx-background-color: white; -fx-border-color: #e7dfd1; }
+.combo-box-popup .list-cell { -fx-font-size: 11px; -fx-padding: 8; }
+.combo-box-popup .list-cell:filled:hover { -fx-background-color: #fff0cf; -fx-text-fill: #0a1c2c; }
+.restaurant-card { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #f0eeeb; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(20,30,40,0.055), 11, 0, 0, 3); }
+.restaurant-name { -fx-font-family: "Serif"; -fx-font-size: 12px; -fx-font-weight: bold; }
+.cuisine { -fx-text-fill: #7397c3; -fx-font-size: 11px; }
+.open-badge { -fx-background-color: #d7f7c5; -fx-background-radius: 18; -fx-font-size: 8.8px; }
+.star { -fx-text-fill: #eeb123; -fx-font-size: 19px; }
+.rating { -fx-font-size: 11.5px; -fx-font-weight: bold; }
+.review-count { -fx-text-fill: #7397c3; -fx-font-size: 10.8px; }
+.delivery { -fx-text-fill: #7397c3; -fx-font-size: 8.9px; }
+.delivery-fee { -fx-text-fill: #7397c3; -fx-font-size: 8.1px; }
