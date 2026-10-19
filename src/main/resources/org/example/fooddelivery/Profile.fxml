@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.shape.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.geometry.Rectangle2D?>
+<?import javafx.scene.transform.Scale?>
+<BorderPane xmlns="http://javafx.com/javafx/21.0.6" xmlns:fx="http://javafx.com/fxml/1"
+ fx:controller="org.example.fooddelivery.presentation.ProfileController"
+ prefWidth="900" prefHeight="550" minWidth="900" minHeight="550"
+ styleClass="app-root,profile-root" stylesheets="@profile.css">
+ <left>
+        <Pane fx:id="sidebar" layoutX="0" layoutY="0" prefHeight="550" prefWidth="155" styleClass="sidebar">
+            <children>
+                <ImageView fx:id="sidebarLogo" fitHeight="57" fitWidth="62" layoutX="47" layoutY="19" preserveRatio="false" smooth="true">
+                    <image>
+                        <Image url="@/bringo_logo.png" />
+                    </image>
+                    <viewport>
+                        <Rectangle2D height="745" minX="305" minY="37" width="820" />
+                    </viewport>
+                </ImageView>
+                <Label fx:id="brandName" alignment="CENTER" layoutX="21" layoutY="78" prefHeight="30" prefWidth="114" styleClass="brand" text="BRINGO" />
+                <Button fx:id="navHome" layoutX="12" layoutY="126" mnemonicParsing="false" onAction="#handleHome" focusTraversable="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Home" />
+                <Pane layoutX="27" layoutY="134" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M3 10 L12 2 L21 10 L21 22 L15 22 L15 15 L9 15 L9 22 L3 22 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+                <Button fx:id="navRestaurants" layoutX="12" layoutY="166" mnemonicParsing="false" onAction="#handleRestaurants" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Restaurants" />
+                <Pane layoutX="27" layoutY="174" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M3 2 L3 9 Q6 12 9 9 L9 2 M6 2 L6 23 M18 2 Q13 5 14 14 L19 14 M19 2 L19 23" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+                <Button fx:id="navMyOrders" layoutX="12" layoutY="210" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="My Orders" disable="true" />
+                <Pane layoutX="27" layoutY="218" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M8 4 L4 4 L4 23 L20 23 L20 4 L16 4 M9 2 L15 2 L15 6 L9 6 Z M8 11 L16 11 M8 16 L16 16" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+                <Button fx:id="navCart" layoutX="12" layoutY="254" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Cart" disable="true" />
+                <Pane layoutX="27" layoutY="262" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M1 3 L4 3 L7 17 L20 17 L23 7 L5 7 M8 21 A1.5 1.5 0 1 0 8.1 21 M19 21 A1.5 1.5 0 1 0 19.1 21" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+                <Button fx:id="navProfile" layoutX="12" layoutY="298" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-active" text="Profile" />
+                <Pane layoutX="27" layoutY="306" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#092535" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+                <Label fx:id="cartCount" alignment="CENTER" layoutX="103" layoutY="259" mouseTransparent="true" prefHeight="25" prefWidth="24" styleClass="cart-count" text="3" visible="false" />
+                <Line endX="138" endY="390" startX="22" startY="390" stroke="#365460" />
+                <Button fx:id="logoutButton" layoutX="12" layoutY="403" mnemonicParsing="false" prefHeight="38" prefWidth="132" styleClass="nav-button" text="Logout" onAction="#handleLogout" />
+                <Pane layoutX="27" layoutY="411" mouseTransparent="true" prefHeight="21" prefWidth="21">
+                    <children>
+                        <SVGPath content="M12 3 L3 3 L3 23 L12 23 M9 13 L24 13 M19 8 L24 13 L19 18" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
+                            <transforms>
+                                <Scale x="0.875" y="0.875" />
+                            </transforms>
+                        </SVGPath>
+                    </children>
+                </Pane>
+            </children>
+        </Pane>
+        </left>
+ <center>
+  <BorderPane styleClass="profile-main">
+   <BorderPane.margin><Insets top="5" right="5" bottom="5"/></BorderPane.margin>
+   <top><HBox alignment="CENTER_LEFT" spacing="16" styleClass="profile-heading">
+    <VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="My Profile" styleClass="profile-title"/>
+     <Label text="Your account, in one place." styleClass="profile-subtitle"/></VBox>
+    <Label text="MY ACCOUNT" styleClass="account-tag"/>
+   </HBox></top>
+   <center><ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="profile-scroll">
+    <content><VBox spacing="16" styleClass="profile-content">
+     <HBox spacing="20" alignment="CENTER_LEFT" styleClass="identity-banner">
+      <StackPane minWidth="78" prefWidth="78" maxWidth="78" minHeight="78" prefHeight="78" maxHeight="78" styleClass="profile-avatar">
+       <Label fx:id="avatarInitials" styleClass="avatar-initials"/>
+      </StackPane>
+      <VBox spacing="6" minWidth="0" HBox.hgrow="ALWAYS">
+       <Label fx:id="roleLabel" styleClass="role-badge"/>
+       <Label fx:id="profileName" wrapText="true" minWidth="0" maxWidth="Infinity" styleClass="profile-name"/>
+       <Label fx:id="accountUsername" wrapText="true" minWidth="0" maxWidth="Infinity" styleClass="profile-username"/>
+      </VBox>
+     </HBox>
+     <HBox spacing="16" alignment="TOP_LEFT">
+      <VBox spacing="13" prefWidth="360" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card">
+       <Label text="Account details" styleClass="card-title"/>
+       <Separator/>
+       <VBox spacing="4"><Label text="FULL NAME" styleClass="field-caption"/>
+        <Label fx:id="fullNameValue" wrapText="true" maxWidth="Infinity" styleClass="field-value"/></VBox>
+       <VBox spacing="4"><Label text="USERNAME / EMAIL" styleClass="field-caption"/>
+        <Label fx:id="usernameValue" wrapText="true" maxWidth="Infinity" styleClass="field-value"/></VBox>
+       <VBox spacing="4"><Label text="PHONE NUMBER" styleClass="field-caption"/>
+        <Label fx:id="phoneValue" wrapText="true" maxWidth="Infinity" styleClass="field-value"/></VBox>
+      </VBox>
+      <VBox spacing="13" prefWidth="300" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card,address-card">
+       <HBox alignment="CENTER_LEFT" spacing="9">
+        <StackPane prefWidth="30" prefHeight="30" styleClass="address-icon">
+         <SVGPath content="M12 2 C7.6 2 4 5.6 4 10 C4 16 12 23 12 23 C12 23 20 16 20 10 C20 5.6 16.4 2 12 2 Z M12 6 A4 4 0 1 1 12 14 A4 4 0 1 1 12 6 Z" scaleX="0.65" scaleY="0.65" fill="#B17D20"/>
+        </StackPane><Label text="Delivery address" styleClass="card-title"/>
+       </HBox>
+       <Separator/>
+       <Label fx:id="addressValue" wrapText="true" maxWidth="Infinity" styleClass="address-value"/>
+       <Label text="Choose your delivery location from Home." wrapText="true" maxWidth="Infinity" styleClass="address-help"/>
+      </VBox>
+     </HBox>
+     <Label fx:id="feedbackLabel" wrapText="true" maxWidth="Infinity" styleClass="profile-feedback"/>
+    </VBox></content>
+   </ScrollPane></center>
+   <bottom><HBox alignment="CENTER_RIGHT" styleClass="profile-footer">
+    <Button fx:id="backHomeButton" text="Back to Home" onAction="#handleHome" prefWidth="155" prefHeight="38" styleClass="primary-action"/>
+   </HBox></bottom>
+  </BorderPane>
+ </center>
+</BorderPane>

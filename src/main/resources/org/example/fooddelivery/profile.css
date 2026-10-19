@@ -1,0 +1,42 @@
+/* BRINGO profile: shared navy/gold identity, content uses responsive layout panes. */
+.app-root { -fx-background-color: #021e2c; -fx-font-family: "Arial"; -fx-font-size: 12px; }
+.sidebar { -fx-background-color: linear-gradient(to bottom right, #062a38, #001c29); }
+.brand { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: white; }
+.nav-button, .nav-active { -fx-background-color: transparent; -fx-text-fill: white; -fx-alignment: center-left; -fx-padding: 0 0 0 47; -fx-font-size: 12px; -fx-background-radius: 9; }
+.nav-active { -fx-background-color: linear-gradient(to right,#f8b52d,#eeaa22); -fx-text-fill: #081d29; -fx-font-weight: bold; }
+.nav-button:hover { -fx-background-color: #13394b; }
+.nav-button:disabled { -fx-opacity: 0.38; }
+.profile-main { -fx-background-color: #fdfcf9; -fx-background-radius: 17; }
+.profile-heading { -fx-padding: 20 25 18 25; }
+.profile-title { -fx-font-family: "Serif"; -fx-font-size: 31px; -fx-font-weight: bold; -fx-text-fill: #102d40; }
+.profile-subtitle { -fx-text-fill: #718393; -fx-font-size: 12px; }
+.account-tag { -fx-background-color: #f8ecd3; -fx-background-radius: 8; -fx-padding: 8 11; -fx-text-fill: #966b1e; -fx-font-size: 9px; -fx-font-weight: bold; }
+.profile-scroll, .profile-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.profile-content { -fx-padding: 0 25 8 25; }
+.identity-banner { -fx-background-color: linear-gradient(to right, #082b3c, #123e50); -fx-background-radius: 16; -fx-padding: 19 22; }
+.profile-avatar { -fx-background-color: #f2b63d; -fx-background-radius: 45; -fx-border-color: #f8d996; -fx-border-width: 3; -fx-border-radius: 45; }
+.avatar-initials { -fx-text-fill: #0b2c3c; -fx-font-size: 26px; -fx-font-weight: bold; }
+.role-badge { -fx-text-fill: #f7d38a; -fx-font-size: 10px; }
+.profile-name { -fx-text-fill: #ffffff; -fx-font-size: 23px; -fx-font-weight: bold; }
+.profile-username { -fx-text-fill: #c4d5dd; -fx-font-size: 12px; }
+.profile-card { -fx-background-color: #ffffff; -fx-background-radius: 13; -fx-border-color: #e5e9eb; -fx-border-radius: 13; -fx-padding: 17 18; }
+.card-title { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #173548; }
+.field-caption { -fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #7b8b96; }
+.field-value { -fx-text-fill: #183548; -fx-font-size: 13px; }
+.address-icon { -fx-background-color: #fbf0d8; -fx-background-radius: 9; }
+.address-value { -fx-text-fill: #183548; -fx-font-size: 14px; -fx-line-spacing: 3; }
+.address-help { -fx-text-fill: #7b8b96; -fx-font-size: 11px; -fx-line-spacing: 2; }
+.profile-footer { -fx-padding: 10 25 18 25; }
+.primary-action { -fx-background-color: linear-gradient(to right, #f5b432, #edaa29); -fx-background-radius: 9; -fx-text-fill: #102a3a; -fx-font-size: 12px; -fx-font-weight: bold; -fx-cursor: hand; }
+.primary-action:hover { -fx-background-color: #ffc54a; }
+.primary-action:focused { -fx-border-color: #9d6f16; -fx-border-radius: 9; }
+.profile-feedback { -fx-text-fill: #a33b3b; -fx-font-size: 11px; }
+.separator .line { -fx-border-color: #edf0f2; -fx-border-width: 1 0 0 0; }
+
+.location-button { -fx-background-color: #faf8f5; -fx-background-radius: 10; -fx-border-color: #eae6e0; -fx-border-radius: 10; -fx-font-size: 12px; -fx-font-weight: bold; }
+
+.icon-button { -fx-background-color: transparent; }
+
+.avatar-button { -fx-background-color: #f5e7ce; -fx-background-radius: 30; }
+
+.location-button { -fx-padding: 0 24 0 32; }

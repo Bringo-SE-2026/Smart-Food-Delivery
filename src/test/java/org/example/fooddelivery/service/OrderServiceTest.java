@@ -2,6 +2,8 @@ package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderRepository;
+import org.example.fooddelivery.persistence.OrderStorage;
+import org.example.fooddelivery.service.strategy.PricingStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.example.fooddelivery.service.observer.OrderObserver;
@@ -278,5 +280,36 @@ public class OrderServiceTest {
 
         double total = orderService.calculateOrderTotal(order.getOrderID(), 5.0, strategy);
         assertEquals(37.5, total, 0.001);
+    }
+
+    @Test
+    void testCreateOrderWithPricingStrategy() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 2));
+        PricingStrategy strategy = (subtotal, distance) -> subtotal + distance * 2;
+        Order order = orderService.createOrder(
+                customer, restaurant, items, 3.5, "Nablus", strategy
+        );
+
+        assertNotNull(order);
+        assertEquals(30.0, order.getTotalPrice());
+        assertEquals(37.0, order.getFinalPrice(), 0.001);
+
+        Order savedOrder = orderRepository.findById(order.getOrderID());
+
+        assertNotNull(savedOrder);
+        assertEquals(37.0, savedOrder.getFinalPrice(), 0.001);
+    }
+
+    @Test
+    void testCreateOrderWithNullPricingStrategyThrowsException() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 2));
+
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            orderService.createOrder(
+                    customer, restaurant, items, 3.5, "Nablus", null
+            );
+        });
+
+        assertTrue(exception.getMessage().contains("Pricing strategy cannot be null"));
     }
 }

@@ -40,3 +40,13 @@
 .review-count { -fx-text-fill: #7397c3; -fx-font-size: 10.8px; }
 .delivery { -fx-text-fill: #7397c3; -fx-font-size: 8.9px; }
 .delivery-fee { -fx-text-fill: #7397c3; -fx-font-size: 8.1px; }
+
+/* Data-backed restaurant cards; original page geometry is retained. */
+.restaurant-list-scroll, .restaurant-list-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.restaurant-monogram { -fx-background-color: #fbefd5; -fx-background-radius: 12; }
+.restaurant-initial { -fx-text-fill: #aa7a21; -fx-font-size: 25px; -fx-font-weight: bold; }
+.actual-restaurant-name { -fx-text-fill: #173548; -fx-font-size: 14px; -fx-font-weight: bold; }
+.availability-label { -fx-text-fill: #2d7856; -fx-font-size: 10px; }
+.nav-button:disabled { -fx-opacity: 0.38; }
+
+.location-button { -fx-padding: 0 24 0 32; }

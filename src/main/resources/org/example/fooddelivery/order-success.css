@@ -1,0 +1,24 @@
+.confirmation-root { -fx-background-color: #fdfcf9; -fx-font-family: "Arial"; -fx-font-size: 12px; }
+.confirmation-brandbar { -fx-background-color: #062b3a; -fx-padding: 15 25; }
+.confirmation-brand { -fx-text-fill: #f4b63a; -fx-font-size: 20px; -fx-font-weight: bold; }
+.confirmation-eyebrow { -fx-text-fill: #c5d6dd; -fx-font-size: 9px; -fx-font-weight: bold; }
+.confirmation-scroll, .confirmation-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.confirmation-content { -fx-padding: 23 25 17 25; }
+.success-mark { -fx-background-color: #f6c45f; -fx-background-radius: 30; -fx-border-color: #fbe8bc; -fx-border-width: 5; -fx-border-radius: 30; }
+.confirmation-title { -fx-text-fill: #133448; -fx-font-family: "Serif"; -fx-font-size: 26px; -fx-font-weight: bold; }
+.confirmation-subtitle { -fx-text-fill: #7b8b97; -fx-font-size: 12px; }
+.detail-caption { -fx-text-fill: #81909b; -fx-font-size: 9px; -fx-font-weight: bold; }
+.detail-value { -fx-text-fill: #18394a; -fx-font-size: 15px; -fx-font-weight: bold; }
+.status-badge { -fx-background-color: #faedcf; -fx-background-radius: 8; -fx-padding: 5 10; -fx-text-fill: #916817; -fx-font-size: 10px; -fx-font-weight: bold; }
+.payment-summary { -fx-background-color: white; -fx-border-color: #e7e9eb; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 14; }
+.summary-label { -fx-text-fill: #657d8b; -fx-font-size: 12px; }
+.summary-value { -fx-text-fill: #17394b; -fx-font-size: 13px; -fx-font-weight: bold; }
+.final-total-row { -fx-background-color: #0a3042; -fx-background-radius: 9; -fx-padding: 11 13; }
+.final-total-caption { -fx-text-fill: #ffffff; -fx-font-size: 14px; -fx-font-weight: bold; }
+.final-total-value { -fx-text-fill: #f6bd49; -fx-font-size: 25px; -fx-font-weight: bold; }
+.delivery-address { -fx-background-color: #f6f2e8; -fx-background-radius: 8; -fx-border-color: #edb13d; -fx-border-width: 0 0 0 3; -fx-padding: 12 14; }
+.address-value { -fx-text-fill: #294859; -fx-font-size: 13px; -fx-line-spacing: 2; }
+.confirmation-footer { -fx-background-color: white; -fx-border-color: #e8ecee; -fx-border-width: 1 0 0 0; -fx-padding: 14 25; }
+.done-button { -fx-background-color: linear-gradient(to right, #f5b432, #edaa29); -fx-background-radius: 9; -fx-text-fill: #102a3a; -fx-font-size: 12px; -fx-font-weight: bold; -fx-cursor: hand; }
+.done-button:hover { -fx-background-color: #ffc54a; }
+.done-button:focused { -fx-border-color: #9d6f16; -fx-border-radius: 9; }

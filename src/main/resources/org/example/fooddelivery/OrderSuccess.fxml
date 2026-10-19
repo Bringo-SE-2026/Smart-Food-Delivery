@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.geometry.Insets?>
+<BorderPane xmlns="http://javafx.com/javafx/17.0.1" xmlns:fx="http://javafx.com/fxml/1"
+ fx:controller="org.example.fooddelivery.presentation.OrderSuccessController"
+ prefWidth="680" prefHeight="540" minWidth="680" minHeight="540"
+ styleClass="confirmation-root" stylesheets="@order-success.css">
+ <top><HBox spacing="10" alignment="CENTER_LEFT" styleClass="confirmation-brandbar">
+  <Label text="BRINGO" styleClass="confirmation-brand"/>
+  <Region HBox.hgrow="ALWAYS"/>
+  <Label text="ORDER CONFIRMATION" styleClass="confirmation-eyebrow"/>
+ </HBox></top>
+ <center><ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="confirmation-scroll">
+  <content><VBox spacing="15" styleClass="confirmation-content">
+   <HBox spacing="15" alignment="CENTER_LEFT">
+    <StackPane prefWidth="54" prefHeight="54" minWidth="54" minHeight="54" maxWidth="54" maxHeight="54" styleClass="success-mark">
+     <SVGPath content="M2 13 L10 21 L27 3" fill="TRANSPARENT" stroke="#183849" strokeWidth="3.5" strokeLineCap="ROUND" strokeLineJoin="ROUND"/>
+    </StackPane>
+    <VBox spacing="4" HBox.hgrow="ALWAYS">
+     <Label text="Order Placed Successfully" wrapText="true" maxWidth="500" styleClass="confirmation-title"/>
+     <Label text="Your order has been received." styleClass="confirmation-subtitle"/>
+    </VBox>
+   </HBox>
+   <GridPane hgap="24" vgap="6">
+    <columnConstraints><ColumnConstraints percentWidth="43"/><ColumnConstraints percentWidth="57"/></columnConstraints>
+    <Label text="ORDER ID" styleClass="detail-caption" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+    <Label text="RESTAURANT" styleClass="detail-caption" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+    <Label fx:id="orderIdValue" wrapText="true" maxWidth="Infinity" styleClass="detail-value" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+    <Label fx:id="restaurantValue" wrapText="true" maxWidth="Infinity" styleClass="detail-value" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+   </GridPane>
+   <HBox spacing="9" alignment="CENTER_LEFT"><Label text="Status" styleClass="summary-label"/>
+    <Label fx:id="statusValue" styleClass="status-badge"/>
+   </HBox>
+   <VBox spacing="9" styleClass="payment-summary">
+    <HBox alignment="CENTER_LEFT"><Label text="Subtotal" styleClass="summary-label"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="subtotalValue" styleClass="summary-value"/></HBox>
+    <HBox alignment="CENTER_LEFT"><Label text="Delivery fee" styleClass="summary-label"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="deliveryFeeValue" styleClass="summary-value"/></HBox>
+    <HBox alignment="CENTER_LEFT" styleClass="final-total-row"><Label text="Final Total" styleClass="final-total-caption"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="finalTotalValue" styleClass="final-total-value"/></HBox>
+   </VBox>
+   <VBox spacing="6" styleClass="delivery-address"><Label text="DELIVERY ADDRESS" styleClass="detail-caption"/>
+    <Label fx:id="addressValue" wrapText="true" maxWidth="Infinity" styleClass="address-value"/>
+   </VBox>
+  </VBox></content>
+ </ScrollPane></center>
+ <bottom><HBox alignment="CENTER_LEFT" styleClass="confirmation-footer">
+  <Label text="Enjoy your meal." styleClass="confirmation-subtitle"/><Region HBox.hgrow="ALWAYS"/>
+  <Button fx:id="doneButton" text="Done" onAction="#handleDone" defaultButton="true" prefWidth="145" prefHeight="38" styleClass="done-button"/>
+ </HBox></bottom>
+</BorderPane>
