@@ -14,7 +14,13 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
-import javafx.scene.control.Alert;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Modality;
+import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -30,9 +36,12 @@ import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class MenuController {
+    private static final Logger LOGGER = Logger.getLogger(MenuController.class.getName());
+    private boolean orderPlaced;
 
     @FXML private Label lblRestaurantName;
     @FXML private Label lblCuisine;
@@ -100,7 +109,7 @@ public class MenuController {
         Label title = new Label(item.getName());
         title.getStyleClass().add("item-name");
 
-        Label price = new Label(String.format("$%.2f", item.getPrice()));
+        Label price = new Label(String.format(Locale.US, "$%.2f", item.getPrice()));
         price.getStyleClass().add("item-price");
         info.getChildren().addAll(title, price);
 
@@ -128,7 +137,7 @@ public class MenuController {
     private void refreshCartView() {
         cartDisplayList.clear();
         for (Map.Entry<MenuItem, Integer> entry : cart.entrySet()) {
-            cartDisplayList.add(String.format("%s  x%d  —  $%.2f",
+            cartDisplayList.add(String.format(Locale.US, "%s  x%d  —  $%.2f",
                     entry.getKey().getName(),
                     entry.getValue(),
                     entry.getKey().getPrice() * entry.getValue()));
@@ -147,61 +156,72 @@ public class MenuController {
 
         double deliveryFee = total - subtotal;
 
-        lblSubtotal.setText(String.format("$%.2f", subtotal));
-        lblDeliveryFee.setText(String.format("$%.2f", deliveryFee));
-        lblTotal.setText(String.format("$%.2f", total));
+        lblSubtotal.setText(String.format(Locale.US, "$%.2f", subtotal));
+        lblDeliveryFee.setText(String.format(Locale.US, "$%.2f", deliveryFee));
+        lblTotal.setText(String.format(Locale.US, "$%.2f", total));
+        btnPlaceOrder.setDisable(cart.isEmpty() || orderPlaced);
     }
 
     @FXML
     private void handlePlaceOrder() {
+        if (orderPlaced) return;
         lblCartError.setText("");
-
         if (cart.isEmpty()) {
-            lblCartError.setText("Order cannot be empty. Please select at least one item.");
+            lblCartError.setText("Please select at least one item.");
             return;
         }
-
+        if (currentUser == null) {
+            lblCartError.setText("Your session is unavailable. Please sign in again.");
+            return;
+        }
+        String address = currentUser.getAddress();
+        if (address == null || address.isBlank()) {
+            lblCartError.setText("Choose your delivery location on Home before placing an order.");
+            return;
+        }
         List<OrderItem> orderItems = new ArrayList<>();
-
         for (Map.Entry<MenuItem, Integer> entry : cart.entrySet()) {
             orderItems.add(new OrderItem(entry.getKey(), entry.getValue()));
         }
-
-        String address = (currentUser != null
-                && currentUser.getAddress() != null
-                && !currentUser.getAddress().trim().isEmpty())
-                ? currentUser.getAddress()
-                : "Downtown, Main Street, Nablus";
-
+        final Parent successRoot;
+        final OrderSuccessController successController;
+        final Stage confirmation;
+        final Stage menuStage = (Stage) btnPlaceOrder.getScene().getWindow();
         try {
-            Order placedOrder = orderService.createOrder(
-                    currentUser,
-                    currentRestaurant,
-                    orderItems,
-                    defaultDeliveryDistance,
-                    address,
-                    pricingStrategy
-            );
-
-            showSuccessAlert(placedOrder);
-            ((Stage) btnPlaceOrder.getScene().getWindow()).close();
-
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            lblCartError.setText(ex.getMessage());
+            FXMLLoader loader = new FXMLLoader(CustomerNavigation.resource("OrderSuccess.fxml"));
+            successRoot = loader.load();
+            successController = loader.getController();
+            confirmation = new Stage();
+            confirmation.initOwner(menuStage);
+            confirmation.initModality(Modality.WINDOW_MODAL);
+            confirmation.setTitle("Bringo - Order Placed");
+            confirmation.setResizable(false);
+            confirmation.setScene(new Scene(successRoot));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Could not prepare order confirmation", e);
+            lblCartError.setText("Could not open the confirmation screen. No order was placed.");
+            return;
+        }
+        btnPlaceOrder.setDisable(true);
+        Order placedOrder = null;
+        try {
+            placedOrder = orderService.createOrder(currentUser, currentRestaurant, orderItems,
+                    defaultDeliveryDistance, address.trim(), pricingStrategy);
+            orderPlaced = true;
+            successController.setOrder(placedOrder);
+            confirmation.showAndWait();
+            menuStage.close();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Order action failed", e);
+            if (orderPlaced) {
+                lblCartError.setText("Order #" + placedOrder.getOrderID()
+                        + " was placed. Please do not submit it again.");
+            } else {
+                lblCartError.setText(e.getMessage() == null
+                        ? "Could not place your order. Please try again." : e.getMessage());
+                btnPlaceOrder.setDisable(false);
+            }
         }
     }
-    private void showSuccessAlert(Order order) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Order Placed Successfully!");
-        alert.setHeaderText("Bringo Food Delivery");
-        alert.setContentText(String.format(
-                "Order ID: %d\nRestaurant: %s\nStatus: %s\nTotal: $%.2f\nDelivery Address: %s",
-                order.getOrderID(),
-                order.getRestaurant().getName(),
-                order.getOrderStatus(),
-                order.getFinalPrice(),
-                order.getDeliveryAddress()
-        ));
-        alert.showAndWait();
-    }
+
 }

@@ -26,7 +26,7 @@
             </padding>
             <VBox spacing="2.0">
                 <HBox alignment="CENTER_LEFT" spacing="10.0">
-                    <Label fx:id="lblRestaurantName" styleClass="menu-restaurant-title" text="Burger House" />
+                    <Label fx:id="lblRestaurantName" styleClass="menu-restaurant-title" text="" />
                     <Label fx:id="lblCuisine" styleClass="menu-status-badge" text="OPEN" />
                 </HBox>
                 <Label fx:id="lblMinOrder" styleClass="menu-min-order" text="Minimum Order: $10.00" />
@@ -72,18 +72,18 @@
                 <HBox alignment="CENTER_LEFT">
                     <Label styleClass="summary-text" text="Subtotal" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <Label fx:id="lblSubtotal" styleClass="summary-value" text="\$0.00" />
+                    <Label fx:id="lblSubtotal" styleClass="summary-value" text="" />
                 </HBox>
                 <HBox alignment="CENTER_LEFT">
                     <Label styleClass="summary-text" text="Delivery Fee" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <Label fx:id="lblDeliveryFee" styleClass="summary-value" text="\$3.00" />
+                    <Label fx:id="lblDeliveryFee" styleClass="summary-value" text="" />
                 </HBox>
                 <Separator styleClass="summary-separator" />
                 <HBox alignment="CENTER_LEFT">
                     <Label styleClass="summary-total-label" text="Total" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <Label fx:id="lblTotal" styleClass="summary-total-value" text="\$0.00" />
+                    <Label fx:id="lblTotal" styleClass="summary-total-value" text="" />
                 </HBox>
             </VBox>
 

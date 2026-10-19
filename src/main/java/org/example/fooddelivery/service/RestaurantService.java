@@ -7,6 +7,7 @@ import org.example.fooddelivery.persistence.RestaurantRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class RestaurantService {
     private final RestaurantRepository restaurantRepository;
@@ -52,5 +53,26 @@ public class RestaurantService {
             }
         }
         return Collections.emptyList();
+    }
+
+    /** Matches open restaurants by category, name, or an available menu item. */
+    public List<Restaurant> searchOpenRestaurants(String query, String category) {
+        String search = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        String selected = category == null ? "All" : category.trim();
+        List<Restaurant> results = new ArrayList<>();
+        for (Restaurant restaurant : getOpenRestaurants()) {
+            String cuisine = restaurant.getCategory() == null ? "" : restaurant.getCategory();
+            boolean matchesCategory = selected.isEmpty() || selected.equalsIgnoreCase("All")
+                    || cuisine.equalsIgnoreCase(selected);
+            boolean matchesQuery = search.isEmpty() || contains(restaurant.getName(), search)
+                    || contains(cuisine, search)
+                    || getAvailableMenu(restaurant.getId()).stream()
+                    .anyMatch(item -> contains(item.getName(), search));
+            if (matchesCategory && matchesQuery) results.add(restaurant);
+        }
+        return results;
+    }
+    private static boolean contains(String value, String query) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 }
