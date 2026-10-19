@@ -28,19 +28,49 @@ public class OrderService {
         }
     }
 
-    public Order createOrder(User customer, Restaurant restaurant, List<OrderItem> items, double deliveryDistance, String deliveryAddress) {
+    public Order createOrder(User customer, Restaurant restaurant,
+                             List<OrderItem> items,
+                             double deliveryDistance,
+                             String deliveryAddress) {
+
+        return createOrder(
+                customer,
+                restaurant,
+                items,
+                deliveryDistance,
+                deliveryAddress,
+                (subtotal, distance) -> subtotal
+        );
+    }
+
+    public Order createOrder(User customer, Restaurant restaurant,
+                             List<OrderItem> items,
+                             double deliveryDistance,
+                             String deliveryAddress,
+                             PricingStrategy strategy) {
+
+        if (strategy == null) {
+            throw new IllegalArgumentException("Pricing strategy cannot be null.");
+        }
+
         if (customer == null) {
             throw new IllegalArgumentException("Customer cannot be null.");
         }
+
         if (restaurant == null) {
             throw new IllegalArgumentException("Restaurant cannot be null.");
         }
+
         if (!restaurant.isOpen()) {
-            throw new IllegalArgumentException("Cannot place order: Restaurant is currently closed.");
+            throw new IllegalArgumentException(
+                    "Cannot place order: Restaurant is currently closed."
+            );
         }
 
         if (items == null || items.isEmpty()) {
-            throw new IllegalArgumentException("Order cannot be empty. Please select at least one item.");
+            throw new IllegalArgumentException(
+                    "Order cannot be empty. Please select at least one item."
+            );
         }
 
         if (deliveryAddress == null || deliveryAddress.trim().isEmpty()) {
@@ -48,31 +78,55 @@ public class OrderService {
         }
 
         final double MAX_DELIVERY_RADIUS_KM = 15.0;
+
         if (deliveryDistance <= 0 || deliveryDistance > MAX_DELIVERY_RADIUS_KM) {
-            throw new IllegalArgumentException("Delivery distance is outside the serviceable zone (" + MAX_DELIVERY_RADIUS_KM + " km max).");
+            throw new IllegalArgumentException(
+                    "Delivery distance is outside the serviceable zone ("
+                            + MAX_DELIVERY_RADIUS_KM + " km max)."
+            );
         }
 
         double calculatedTotal = 0.0;
+
         for (OrderItem item : items) {
+
             if (item.getMenuItem() == null) {
-                throw new IllegalArgumentException("Invalid menu item found in the order.");
-            }
-            if (!item.getMenuItem().isAvailable()) {
-                throw new IllegalArgumentException("Item '" + item.getMenuItem().getName() + "' is currently unavailable.");
-            }
-            if (item.getQuantity() <= 0) {
-                throw new IllegalArgumentException("Invalid quantity for item '" + item.getMenuItem().getName() + "'. Quantity must be greater than zero.");
+                throw new IllegalArgumentException(
+                        "Invalid menu item found in the order."
+                );
             }
 
-            calculatedTotal += item.getMenuItem().getPrice() * item.getQuantity();
+            if (!item.getMenuItem().isAvailable()) {
+                throw new IllegalArgumentException(
+                        "Item '" + item.getMenuItem().getName()
+                                + "' is currently unavailable."
+                );
+            }
+
+            if (item.getQuantity() <= 0) {
+                throw new IllegalArgumentException(
+                        "Invalid quantity for item '"
+                                + item.getMenuItem().getName()
+                                + "'. Quantity must be greater than zero."
+                );
+            }
+
+            calculatedTotal += item.getMenuItem().getPrice()
+                    * item.getQuantity();
         }
 
         final double MINIMUM_ORDER_VALUE = 10.0;
+
         if (calculatedTotal < MINIMUM_ORDER_VALUE) {
-            throw new IllegalArgumentException("Order total ($" + calculatedTotal + ") is below the minimum order value ($" + MINIMUM_ORDER_VALUE + ").");
+            throw new IllegalArgumentException(
+                    "Order total ($" + calculatedTotal
+                            + ") is below the minimum order value ($"
+                            + MINIMUM_ORDER_VALUE + ")."
+            );
         }
 
         int orderId = Math.abs(UUID.randomUUID().hashCode());
+
         Order newOrder = new Order(
                 orderId,
                 customer,
@@ -82,6 +136,13 @@ public class OrderService {
                 deliveryDistance,
                 deliveryAddress
         );
+
+        double finalPrice = strategy.calculateFinalPrice(
+                calculatedTotal,
+                deliveryDistance
+        );
+
+        newOrder.setFinalPrice(finalPrice);
 
         orderRepository.saveOrder(newOrder);
         notifyObservers(newOrder);

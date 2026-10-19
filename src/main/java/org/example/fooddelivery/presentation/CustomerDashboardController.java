@@ -51,27 +51,40 @@ public class CustomerDashboardController implements Initializable {
     @FXML private Label statusBadge4;
 
     private RestaurantService restaurantService;
-    private static User currentUser;
+    private User currentUser;
 
 
     private List<Restaurant> currentOpenRestaurants;
 
-    public static void setCurrentUser(User user) {
-        currentUser = user;
+    public void setCurrentUser(User user) {
+        this.currentUser = user;
+
+        if (user == null) {
+            welcomeLabel.setText("Welcome back!");
+            locationButton.setText("Your Location");
+            return;
+        }
+
+        String name = user.getFullName();
+
+        if (name == null || name.isBlank()) {
+            name = user.getUsername();
+        }
+
+        welcomeLabel.setText("Welcome back, " + name + "!");
+
+        String address = user.getAddress();
+
+        if (address != null && !address.isBlank()) {
+            locationButton.setText("📍 " + address);
+        } else {
+            locationButton.setText("Your Location");
+        }
     }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         this.restaurantService = new RestaurantService(new RestaurantRepository());
-
-        if (currentUser != null) {
-            String name = currentUser.getFullName() != null ? currentUser.getFullName() : currentUser.getUsername();
-            welcomeLabel.setText("Welcome back, " + name + "!");
-
-            if (currentUser.getAddress() != null && !currentUser.getAddress().isEmpty()) {
-                locationButton.setText("📍 " + currentUser.getAddress());
-            }
-        }
 
         loadOpenRestaurants();
     }
@@ -198,6 +211,7 @@ public class CustomerDashboardController implements Initializable {
                 Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
                 stage.setTitle("Login");
                 stage.setScene(new Scene(root, 900, 550));
+                setCurrentUser(null);
                 stage.show();
             }
         } catch (IOException e) {
