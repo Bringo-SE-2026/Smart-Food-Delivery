@@ -30,6 +30,19 @@ public class OrderTypesTest {
         assertEquals(30.0, standardOrder.getFinalPrice());
         assertEquals(OrderStatus.PENDING, standardOrder.getOrderStatus());
     }
+    @Test
+    void testScheduledOrderWithMockedClock() {
+        java.time.Clock mockedClock = org.mockito.Mockito.mock(java.time.Clock.class);
+        java.time.Instant fixedInstant = java.time.Instant.parse("2026-05-01T10:00:00Z");
+        org.mockito.Mockito.when(mockedClock.instant()).thenReturn(fixedInstant);
+        org.mockito.Mockito.when(mockedClock.getZone()).thenReturn(java.time.ZoneId.of("UTC"));
+
+        LocalDateTime scheduledTime = LocalDateTime.of(2026, 5, 1, 12, 0);
+        ScheduledOrder order = new ScheduledOrder(106, customer, restaurant,
+                Collections.emptyList(), 30.0, 4.0, "Nablus", scheduledTime, mockedClock);
+
+        assertEquals(scheduledTime, order.getScheduledDeliveryTime());
+    }
 
 
     @Test

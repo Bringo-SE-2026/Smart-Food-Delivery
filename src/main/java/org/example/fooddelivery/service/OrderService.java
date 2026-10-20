@@ -194,6 +194,9 @@ public class OrderService {
     }
 
     private boolean isValidTransition(OrderStatus current, OrderStatus next) {
+        if (current == null || next == null) {
+            return false;
+        }
         if (next == OrderStatus.CANCELLED) {
             return current == OrderStatus.PENDING;
         }
@@ -219,7 +222,6 @@ public class OrderService {
         if (order == null) {
             throw new NoSuchElementException("Order not found with ID: " + orderId);
         }
-
 
         double finalPrice = strategy.calculateFinalPrice(order.getTotalPrice(), distance);
         order.setFinalPrice(finalPrice);

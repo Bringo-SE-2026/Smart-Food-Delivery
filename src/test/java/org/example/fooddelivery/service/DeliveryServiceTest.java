@@ -31,6 +31,25 @@ public class DeliveryServiceTest {
         order.setDriver(driver1);
         assertThrows(IllegalStateException.class, () -> {deliveryService.assignDriver(order);});
     }
+    @Test
+    void testObserverNotifiedWhenDriverIsAssigned() {
+        DriverRepository driverRepository = new DriverRepository();
+        DriverSelectionStrategy strategy = new NearestDriverStrategy();
+        DeliveryService deliveryService = new DeliveryService(driverRepository, strategy);
+
+        org.example.fooddelivery.service.observer.OrderObserver mockObserver =
+                org.mockito.Mockito.mock(org.example.fooddelivery.service.observer.OrderObserver.class);
+        deliveryService.addObserver(mockObserver);
+
+        MenuItem menuItem = new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> items = new ArrayList<>();
+        items.add(new OrderItem(menuItem, 2));
+        Order order = new Order(1, null, null, items, 40.0, 4.0, "Nablus");
+
+        deliveryService.assignDriver(order);
+
+        org.mockito.Mockito.verify(mockObserver, org.mockito.Mockito.times(1)).update(order);
+    }
 
     @Test
     void testNoAvailableDrivers()
