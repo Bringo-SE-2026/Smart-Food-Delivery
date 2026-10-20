@@ -68,6 +68,9 @@ public class MenuController {
     @FXML
     public void initialize() {
         cartListView.setItems(cartDisplayList);
+        orderService.addObserver(new org.example.fooddelivery.service.observer.CustomerNotifier());
+        orderService.addObserver(new org.example.fooddelivery.service.observer.RestaurantNotifier());
+        orderService.addObserver(new org.example.fooddelivery.service.observer.DriverNotifier());
     }
 
     public void initData(Restaurant restaurant, User user) {

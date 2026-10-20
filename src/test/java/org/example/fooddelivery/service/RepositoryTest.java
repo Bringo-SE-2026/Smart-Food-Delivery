@@ -27,6 +27,22 @@ public class RepositoryTest {
         assertNotNull(list);
         assertFalse(list.isEmpty());
     }
+    @Test
+    void testExtendedRepositoryOperations() {
+        UserRepository userRepo = new UserRepository();
+        User newUser = new User("test_user_cov", "pass123", Role.Customer, "Test Name", "0599000000", 32.22, 35.25);
+        newUser.setAddress("Nablus");
+        userRepo.addUser(newUser);
+        assertNotNull(userRepo.findByUsername("test_user_cov"));
+        assertFalse(userRepo.getAllUsers().isEmpty());
+
+        RestaurantRepository restRepo = new RestaurantRepository();
+        assertDoesNotThrow(restRepo::syncFromDatabase);
+
+        OrderRepository orderRepo = new OrderRepository();
+        assertFalse(orderRepo.getAllOrders().isEmpty());
+        assertNotNull(orderRepo.findOrdersByCustomer("Ahmad"));
+    }
 
     @Test
     void testDriverRepository() {
@@ -48,5 +64,6 @@ public class RepositoryTest {
 
         repo.saveOrder(newOrder);
         assertEquals(newOrder, repo.findById(999));
+
     }
 }
