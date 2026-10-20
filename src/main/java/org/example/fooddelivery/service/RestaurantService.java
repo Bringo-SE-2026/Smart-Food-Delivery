@@ -55,7 +55,6 @@ public class RestaurantService {
         return Collections.emptyList();
     }
 
-    /** Matches open restaurants by category, name, or an available menu item. */
     public List<Restaurant> searchOpenRestaurants(String query, String category) {
         String search = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         String selected = category == null ? "All" : category.trim();
