@@ -116,6 +116,11 @@ public final class CustomerServices {
                 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         double km = 6371.0 * c;
+
+        if (km > 15.0) {
+            return km;
+        }
+
         return Math.max(0.5, ShoppingCart.roundMoney(km));
     }
 
