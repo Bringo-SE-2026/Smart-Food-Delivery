@@ -1,5 +1,6 @@
 package org.example.fooddelivery.service;
 
+import org.example.fooddelivery.domain.Role;
 import org.example.fooddelivery.domain.User;
 import org.example.fooddelivery.persistence.UserRepository;
 
@@ -24,6 +25,19 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid password");
         }
 
+        return user;
+    }
+
+    public User register(User user) {
+        if (user == null
+                || user.getUsername() == null
+                || user.getUsername().trim().isEmpty()
+                || user.getPassword() == null
+                || user.getPassword().trim().isEmpty()) {
+            throw new IllegalArgumentException("Username and password must not be empty");
+        }
+        user.setRole(Role.Customer);
+        userRepository.addUser(user);
         return user;
     }
 }
