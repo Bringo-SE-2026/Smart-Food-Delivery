@@ -1,602 +1,126 @@
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.geometry.Rectangle2D?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.image.Image?>
-<?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.shape.Circle?>
-<?import javafx.scene.shape.Line?>
-<?import javafx.scene.shape.Rectangle?>
-<?import javafx.scene.shape.SVGPath?>
-<?import javafx.scene.transform.Scale?>
-
-<!-- Standalone editable Scene Builder view. No controller or custom libraries required. -->
-
-<AnchorPane fx:id="myOrdersRoot" maxHeight="550.0" maxWidth="900.0" minHeight="550.0" minWidth="900.0" prefHeight="550.0" prefWidth="900.0" styleClass="app-root" stylesheets="@myorders.css" xmlns="http://javafx.com/javafx/17.0.2-ea" xmlns:fx="http://javafx.com/fxml/1">
-  <children>
-    <Pane fx:id="sidebar" layoutX="0" layoutY="0" prefHeight="550" prefWidth="155" styleClass="sidebar">
-      <children>
-        <ImageView fx:id="sidebarLogo" fitHeight="48" fitWidth="53" layoutX="51" layoutY="10" mouseTransparent="true" preserveRatio="false" smooth="true">
-          <image>
-            <Image url="@assets/bringo_logo.png" />
-          </image>
-          <viewport>
-            <Rectangle2D height="745" minX="305" minY="37" width="820" />
-          </viewport>
-        </ImageView>
-        <Label fx:id="brandName" alignment="CENTER" layoutX="27" layoutY="56" mouseTransparent="true" prefHeight="24" prefWidth="104" styleClass="brand" text="BRINGO" />
-        <Button fx:id="navHome" layoutX="13" layoutY="88" mnemonicParsing="false" prefHeight="37" prefWidth="131" styleClass="nav-button" text="Home" />
-        <Pane layoutX="27" layoutY="96" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M3 10 L12 2 L21 10 L21 22 L15 22 L15 15 L9 15 L9 22 L3 22 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Button fx:id="navRestaurants" layoutX="13" layoutY="135" mnemonicParsing="false" prefHeight="37" prefWidth="131" styleClass="nav-button" text="Restaurants" />
-        <Pane layoutX="27" layoutY="143" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M3 2 L3 9 Q6 12 9 9 L9 2 M6 2 L6 23 M18 2 Q13 5 14 14 L19 14 M19 2 L19 23" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Button fx:id="navMyOrders" layoutX="13" layoutY="181" mnemonicParsing="false" prefHeight="37" prefWidth="131" styleClass="nav-active" text="My Orders" />
-        <Pane layoutX="27" layoutY="189" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M8 4 L4 4 L4 23 L20 23 L20 4 L16 4 M9 2 L15 2 L15 6 L9 6 Z M8 11 L16 11 M8 16 L16 16" fill="TRANSPARENT" stroke="#062330" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Button fx:id="navCart" layoutX="13" layoutY="227" mnemonicParsing="false" prefHeight="37" prefWidth="131" styleClass="nav-button" text="Cart" />
-        <Pane layoutX="27" layoutY="235" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M1 3 L4 3 L7 17 L20 17 L23 7 L5 7 M8 21 A1.5 1.5 0 1 0 8.1 21 M19 21 A1.5 1.5 0 1 0 19.1 21" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Button fx:id="navProfile" layoutX="13" layoutY="273" mnemonicParsing="false" prefHeight="37" prefWidth="131" styleClass="nav-button" text="Profile" />
-        <Pane layoutX="27" layoutY="281" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Label fx:id="cartCount" alignment="CENTER" layoutX="104" layoutY="233" mouseTransparent="true" prefHeight="24" prefWidth="24" styleClass="cart-count" text="3" />
-        <Line endX="137" endY="330" mouseTransparent="true" startX="22" startY="330" stroke="#35505E" strokeWidth="1" />
-        <Button fx:id="logoutButton" layoutX="13" layoutY="345" mnemonicParsing="false" prefHeight="38" prefWidth="131" styleClass="nav-button" text="Logout" />
-        <Pane layoutX="27" layoutY="354" mouseTransparent="true" prefHeight="21" prefWidth="21">
-          <children>
-            <SVGPath content="M12 3 L3 3 L3 23 L12 23 M9 13 L24 13 M19 8 L24 13 L19 18" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.875" y="0.875" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-      </children>
-    </Pane>
-    <Pane fx:id="mainPanel" layoutX="155" layoutY="5" prefHeight="540" prefWidth="740" styleClass="main-panel">
-      <children>
-        <Label fx:id="pageTitle" layoutX="19" layoutY="9" mouseTransparent="true" prefHeight="39" prefWidth="360" styleClass="page-title" text="My Orders" />
-        <Label fx:id="subtitleLabel" layoutX="20" layoutY="48" mouseTransparent="true" prefHeight="22" prefWidth="450" styleClass="subtitle" text="Track your orders and enjoy your favorite meals" />
-        <Button fx:id="locationButton" layoutX="510" layoutY="18" mnemonicParsing="false" prefHeight="33" prefWidth="121" styleClass="location-button" text="Nablus" />
-        <Pane layoutX="520" layoutY="27" mouseTransparent="true" prefHeight="15" prefWidth="15">
-          <children>
-            <SVGPath content="M12 23 Q2 12 5 6 Q8 -1 15 2 Q26 6 12 23 Z M12 7 A3 3 0 1 0 12.1 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.625" y="0.625" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <SVGPath fx:id="locationChevron" content="M0 0 L5 5 L10 0" fill="TRANSPARENT" layoutX="609" layoutY="32" mouseTransparent="true" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.6" />
-        <Button fx:id="notificationsButton" accessibleText="Notifications" layoutX="642" layoutY="18" mnemonicParsing="false" prefHeight="33" prefWidth="34" styleClass="icon-button" text="" />
-        <Pane layoutX="650" layoutY="25" mouseTransparent="true" prefHeight="20" prefWidth="20">
-          <children>
-            <SVGPath content="M3 19 L21 19 Q18 16 18 9 Q18 3 12 3 Q6 3 6 9 Q6 16 3 19 Z M10 22 Q12 24 14 22 M12 1 L12 3" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Circle centerX="671" centerY="23" fill="#F3AE29" mouseTransparent="true" radius="3.5" />
-        <Button fx:id="profileButton" accessibleText="Profile" layoutX="689" layoutY="17" mnemonicParsing="false" prefHeight="32" prefWidth="32" styleClass="avatar-button" text="" />
-        <Pane layoutX="697" layoutY="24" mouseTransparent="true" prefHeight="17" prefWidth="17">
-          <children>
-            <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#817360" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-              <transforms>
-                <Scale x="0.7083333333333334" y="0.7083333333333334" />
-              </transforms>
-            </SVGPath>
-          </children>
-        </Pane>
-        <Pane fx:id="statPending" layoutX="18" layoutY="84" prefHeight="75" prefWidth="229" styleClass="surface,stat-card">
-          <children>
-            <Circle centerX="35" centerY="37" fill="#FFF0D0" mouseTransparent="true" radius="24" />
-            <Pane layoutX="22" layoutY="24" mouseTransparent="true" prefHeight="26" prefWidth="26">
-              <children>
-                <SVGPath content="M12 22 L3 22 L3 2 L15 2 L20 7 L20 11 M14 2 L14 8 L20 8 M7 7 L10 7 M7 12 L13 12 M7 17 L10 17 M18 13 A5 5 0 1 0 18 23 A5 5 0 1 0 18 13 M18 15 L18 18 L20 19" fill="TRANSPARENT" stroke="#B27714" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="1.0833333333333333" y="1.0833333333333333" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="pendingTitle" layoutX="77" layoutY="11" mouseTransparent="true" prefHeight="20" prefWidth="141" styleClass="stat-title" text="Pending Orders" />
-            <Label fx:id="pendingCount" layoutX="77" layoutY="29" mouseTransparent="true" prefHeight="25" prefWidth="141" styleClass="stat-value" text="1" />
-            <Label fx:id="pendingCaption" layoutX="77" layoutY="55" mouseTransparent="true" prefHeight="14" prefWidth="143" styleClass="stat-caption" text="Waiting for confirmation" />
-          </children>
-        </Pane>
-        <Pane fx:id="statOnWay" layoutX="256" layoutY="84" prefHeight="75" prefWidth="229" styleClass="surface,stat-card">
-          <children>
-            <Circle centerX="35" centerY="37" fill="#D8EAFB" mouseTransparent="true" radius="24" />
-            <Pane layoutX="22" layoutY="24" mouseTransparent="true" prefHeight="26" prefWidth="26">
-              <children>
-                <SVGPath content="M5 17 A3 3 0 1 0 5 23 A3 3 0 1 0 5 17 M19 17 A3 3 0 1 0 19 23 A3 3 0 1 0 19 17 M5 20 L9 12 L14 12 L17 20 L9 20 M9 12 L8 8 L3 8 M13 8 L17 8 L19 20 M17 8 L16 3 L13 3 M3 14 L7 14" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="1.0833333333333333" y="1.0833333333333333" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="onwayTitle" layoutX="77" layoutY="11" mouseTransparent="true" prefHeight="20" prefWidth="141" styleClass="stat-title" text="On the Way" />
-            <Label fx:id="onwayCount" layoutX="77" layoutY="29" mouseTransparent="true" prefHeight="25" prefWidth="141" styleClass="stat-value" text="1" />
-            <Label fx:id="onwayCaption" layoutX="77" layoutY="55" mouseTransparent="true" prefHeight="14" prefWidth="143" styleClass="stat-caption" text="Out for delivery" />
-          </children>
-        </Pane>
-        <Pane fx:id="statDelivered" layoutX="494" layoutY="84" prefHeight="75" prefWidth="229" styleClass="surface,stat-card">
-          <children>
-            <Circle centerX="35" centerY="37" fill="#DDF3CD" mouseTransparent="true" radius="24" />
-            <Pane layoutX="22" layoutY="24" mouseTransparent="true" prefHeight="26" prefWidth="26">
-              <children>
-                <SVGPath content="M3 8 L12 2 L21 8 L21 22 L3 22 Z M3 8 L12 14 L21 8 M12 14 L12 22 M8 5 L17 11 L17 16" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="1.0833333333333333" y="1.0833333333333333" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="deliveredTitle" layoutX="77" layoutY="11" mouseTransparent="true" prefHeight="20" prefWidth="141" styleClass="stat-title" text="Delivered Orders" />
-            <Label fx:id="deliveredCount" layoutX="77" layoutY="29" mouseTransparent="true" prefHeight="25" prefWidth="141" styleClass="stat-value" text="12" />
-            <Label fx:id="deliveredCaption" layoutX="77" layoutY="55" mouseTransparent="true" prefHeight="14" prefWidth="143" styleClass="stat-caption" text="Completed orders" />
-          </children>
-        </Pane>
-        <Pane fx:id="currentDeliveryPanel" layoutX="18" layoutY="172" prefHeight="351" prefWidth="329" styleClass="surface">
-          <children>
-            <Label fx:id="deliveryTitle" layoutX="14" layoutY="9" mouseTransparent="true" prefHeight="25" prefWidth="203" styleClass="section-title" text="Current Delivery" />
-            <Label fx:id="currentStatus" alignment="CENTER" layoutX="234" layoutY="12" mouseTransparent="true" prefHeight="23" prefWidth="82" style="-fx-padding: 0 0 0 14;" styleClass="status-current" text="On the Way" />
-            <Pane layoutX="241" layoutY="16" mouseTransparent="true" prefHeight="15" prefWidth="15">
-              <children>
-                <SVGPath content="M5 17 A3 3 0 1 0 5 23 A3 3 0 1 0 5 17 M19 17 A3 3 0 1 0 19 23 A3 3 0 1 0 19 17 M5 20 L9 12 L14 12 L17 20 L9 20 M9 12 L8 8 L3 8 M13 8 L17 8 L19 20 M17 8 L16 3 L13 3 M3 14 L7 14" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.625" y="0.625" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <ImageView fx:id="currentRestaurantImage" fitHeight="68" fitWidth="106" layoutX="14" layoutY="44" mouseTransparent="true" preserveRatio="false" smooth="true">
-              <image>
-                <Image url="@assets/reference.jpg" />
-              </image>
-              <viewport>
-                <Rectangle2D height="109" minX="294" minY="333" width="179" />
-              </viewport>
-              <clip>
-                <Rectangle arcHeight="13" arcWidth="13" height="68" width="106" />
-              </clip>
-            </ImageView>
-            <Label fx:id="currentRestaurantName" layoutX="130" layoutY="43" mouseTransparent="true" prefHeight="21" prefWidth="185" styleClass="restaurant-name" text="Burger House" />
-            <Label fx:id="currentCuisine" layoutX="130" layoutY="64" mouseTransparent="true" prefHeight="16" prefWidth="180" styleClass="muted" text="Fast Food" />
-            <SVGPath fx:id="currentRatingStar" content="M7.5 0 L9.4 4.8 L14.7 5.1 L10.6 8.5 L12.1 13.7 L7.5 10.8 L2.9 13.7 L4.4 8.5 L0.3 5.1 L5.6 4.8 Z" fill="#EEB123" layoutX="130" layoutY="84" mouseTransparent="true">
-              <transforms>
-                <Scale x="0.8" y="0.8" />
-              </transforms>
-            </SVGPath>
-            <Label fx:id="currentRating" layoutX="147" layoutY="80" mouseTransparent="true" prefHeight="20" prefWidth="21" styleClass="rating" text="4.6" />
-            <Label fx:id="currentReviews" layoutX="170" layoutY="80" mouseTransparent="true" prefHeight="20" prefWidth="50" styleClass="muted" text="(792)" />
-            <Pane layoutX="130" layoutY="103" mouseTransparent="true" prefHeight="12" prefWidth="12">
-              <children>
-                <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#74899A" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.5" y="0.5" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="preparationTime" layoutX="146" layoutY="101" mouseTransparent="true" prefHeight="16" prefWidth="57" styleClass="delivery-meta" text="25–30 min" />
-            <Pane layoutX="204" layoutY="102" mouseTransparent="true" prefHeight="14" prefWidth="14">
-              <children>
-                <SVGPath content="M5 17 A3 3 0 1 0 5 23 A3 3 0 1 0 5 17 M19 17 A3 3 0 1 0 19 23 A3 3 0 1 0 19 17 M5 20 L9 12 L14 12 L17 20 L9 20 M9 12 L8 8 L3 8 M13 8 L17 8 L19 20 M17 8 L16 3 L13 3 M3 14 L7 14" fill="TRANSPARENT" stroke="#74899A" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="arrivalEstimate" layoutX="222" layoutY="101" mouseTransparent="true" prefHeight="16" prefWidth="94" styleClass="delivery-meta" text="Arriving in 12 min" />
-            <Line endX="25" endY="210" mouseTransparent="true" startX="25" startY="134" stroke="#F0AC24" strokeWidth="2" />
-            <Line endX="25" endY="248" mouseTransparent="true" startX="25" startY="210" stroke="#E3D8BB" strokeWidth="2" />
-            <Circle centerX="25" centerY="134" fill="#F2AD22" mouseTransparent="true" radius="9" />
-            <Pane layoutX="18" layoutY="127" mouseTransparent="true" prefHeight="14" prefWidth="14">
-              <children>
-                <SVGPath content="M4 12 L9 17 L20 6" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="placedTitle" layoutX="44" layoutY="124" mouseTransparent="true" prefHeight="18" prefWidth="144" styleClass="step-title" text="Order Placed" />
-            <Label fx:id="placedTime" layoutX="44" layoutY="141" mouseTransparent="true" prefHeight="15" prefWidth="144" styleClass="step-time" text="Today, 2:15 PM" />
-            <Pane fx:id="placedNoteBox" layoutX="190" layoutY="122" prefHeight="29" prefWidth="126" styleClass="note-surface">
-              <children>
-                <Pane layoutX="7" layoutY="8" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                  <children>
-                    <SVGPath content="M4 12 L9 17 L20 6" fill="TRANSPARENT" stroke="#92A1B0" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-                <Label fx:id="placedNote" layoutX="26" layoutY="2" mouseTransparent="true" prefHeight="26" prefWidth="97" styleClass="step-note" text="Your order has been&#10;received" wrapText="true" />
-              </children>
-            </Pane>
-            <Circle centerX="25" centerY="172" fill="#F2AD22" mouseTransparent="true" radius="9" />
-            <Pane layoutX="18" layoutY="165" mouseTransparent="true" prefHeight="14" prefWidth="14">
-              <children>
-                <SVGPath content="M4 12 L9 17 L20 6" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.5833333333333334" y="0.5833333333333334" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Label fx:id="preparingTitle" layoutX="44" layoutY="162" mouseTransparent="true" prefHeight="18" prefWidth="144" styleClass="step-title" text="Preparing Your Food" />
-            <Label fx:id="preparingTime" layoutX="44" layoutY="179" mouseTransparent="true" prefHeight="15" prefWidth="144" styleClass="step-time" text="Today, 2:22 PM" />
-            <Pane fx:id="preparingNoteBox" layoutX="190" layoutY="160" prefHeight="29" prefWidth="126" styleClass="note-surface">
-              <children>
-                <Pane layoutX="7" layoutY="8" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                  <children>
-                    <SVGPath content="M4 12 L9 17 L20 6" fill="TRANSPARENT" stroke="#92A1B0" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-                <Label fx:id="preparingNote" layoutX="26" layoutY="2" mouseTransparent="true" prefHeight="26" prefWidth="97" styleClass="step-note" text="The restaurant is&#10;preparing your order" wrapText="true" />
-              </children>
-            </Pane>
-            <Circle centerX="25" centerY="210" fill="#FFFFFF" mouseTransparent="true" radius="11.5" stroke="#F2AD22" strokeWidth="1.5" />
-            <Circle centerX="25" centerY="210" fill="#F2AD22" mouseTransparent="true" radius="7.7" />
-            <Label fx:id="outForDeliveryTitle" layoutX="44" layoutY="200" mouseTransparent="true" prefHeight="18" prefWidth="144" styleClass="step-title" text="Out for Delivery" />
-            <Label fx:id="outForDeliveryTime" layoutX="44" layoutY="217" mouseTransparent="true" prefHeight="15" prefWidth="144" styleClass="step-time" text="Today, 2:35 PM" />
-            <Pane fx:id="outForDeliveryNoteBox" layoutX="190" layoutY="198" prefHeight="29" prefWidth="126" styleClass="note-current">
-              <children>
-                <Pane layoutX="7" layoutY="8" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                  <children>
-                    <SVGPath content="M5 17 A3 3 0 1 0 5 23 A3 3 0 1 0 5 17 M19 17 A3 3 0 1 0 19 23 A3 3 0 1 0 19 17 M5 20 L9 12 L14 12 L17 20 L9 20 M9 12 L8 8 L3 8 M13 8 L17 8 L19 20 M17 8 L16 3 L13 3 M3 14 L7 14" fill="TRANSPARENT" stroke="#D89B22" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-                <Label fx:id="outForDeliveryNote" layoutX="26" layoutY="2" mouseTransparent="true" prefHeight="26" prefWidth="97" styleClass="step-note-current" text="Your order is with&#10;our delivery partner" wrapText="true" />
-              </children>
-            </Pane>
-            <Circle centerX="25" centerY="248" fill="#FFFFFF" mouseTransparent="true" radius="8.5" stroke="#BABFBF" strokeWidth="1.7" />
-            <Label fx:id="deliveredTitle" layoutX="44" layoutY="238" mouseTransparent="true" prefHeight="18" prefWidth="144" styleClass="step-title" text="Delivered" />
-            <Label fx:id="deliveredTime" layoutX="44" layoutY="255" mouseTransparent="true" prefHeight="15" prefWidth="144" styleClass="step-time" text="Estimated at 2:47 PM" />
-            <Pane fx:id="deliveredNoteBox" layoutX="190" layoutY="236" prefHeight="29" prefWidth="126" styleClass="note-surface">
-              <children>
-                <Pane layoutX="7" layoutY="8" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                  <children>
-                    <SVGPath content="M12 1 A11 11 0 1 0 12.1 1 M12 5 L12 12 L17 15" fill="TRANSPARENT" stroke="#92A1B0" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-                <Label fx:id="deliveredNote" layoutX="26" layoutY="2" mouseTransparent="true" prefHeight="26" prefWidth="97" styleClass="step-note" text="Almost there! Enjoy&#10;your meal soon." wrapText="true" />
-              </children>
-            </Pane>
-            <Line endX="315" endY="277" mouseTransparent="true" startX="14" startY="277" stroke="#EFECE6" strokeWidth="1" />
-            <Label fx:id="summaryTitle" layoutX="14" layoutY="281" mouseTransparent="true" prefHeight="22" prefWidth="167" styleClass="summary-title" text="Order Summary" />
-            <Label fx:id="currentOrderId" alignment="CENTER_RIGHT" layoutX="202" layoutY="284" mouseTransparent="true" prefHeight="16" prefWidth="113" styleClass="summary-order" text="Order #BR12456" />
-            <Pane fx:id="summaryBurger" layoutX="14" layoutY="306" prefHeight="38" prefWidth="110" styleClass="plain">
-              <children>
-                <ImageView fx:id="summaryBurgerImage" fitHeight="32" fitWidth="32" layoutX="0" layoutY="2" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="55" minX="294" minY="767" width="55" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="9" arcWidth="9" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="summaryBurgerName" layoutX="37" layoutY="0" mouseTransparent="true" prefHeight="13" prefWidth="73" styleClass="item-name" text="Classic Burger" />
-                <Label fx:id="summaryBurgerQuantity" layoutX="37" layoutY="13" mouseTransparent="true" prefHeight="11" prefWidth="73" styleClass="item-quantity" text="x1" />
-                <Label fx:id="summaryBurgerPrice" layoutX="37" layoutY="24" mouseTransparent="true" prefHeight="13" prefWidth="73" styleClass="item-price" text="4.50 JOD" />
-              </children>
-            </Pane>
-            <Pane fx:id="summaryFries" layoutX="125" layoutY="306" prefHeight="38" prefWidth="100" styleClass="plain">
-              <children>
-                <ImageView fx:id="summaryFriesImage" fitHeight="32" fitWidth="32" layoutX="0" layoutY="2" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="55" minX="470" minY="767" width="54" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="9" arcWidth="9" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="summaryFriesName" layoutX="37" layoutY="0" mouseTransparent="true" prefHeight="13" prefWidth="63" styleClass="item-name" text="French Fries" />
-                <Label fx:id="summaryFriesQuantity" layoutX="37" layoutY="13" mouseTransparent="true" prefHeight="11" prefWidth="63" styleClass="item-quantity" text="x1" />
-                <Label fx:id="summaryFriesPrice" layoutX="37" layoutY="24" mouseTransparent="true" prefHeight="13" prefWidth="63" styleClass="item-price" text="2.00 JOD" />
-              </children>
-            </Pane>
-            <Pane fx:id="summaryCola" layoutX="226" layoutY="306" prefHeight="38" prefWidth="91" styleClass="plain">
-              <children>
-                <ImageView fx:id="summaryColaImage" fitHeight="32" fitWidth="32" layoutX="0" layoutY="2" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="55" minX="649" minY="767" width="57" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="9" arcWidth="9" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="summaryColaName" layoutX="37" layoutY="0" mouseTransparent="true" prefHeight="13" prefWidth="54" styleClass="item-name" text="Coca Cola" />
-                <Label fx:id="summaryColaQuantity" layoutX="37" layoutY="13" mouseTransparent="true" prefHeight="11" prefWidth="54" styleClass="item-quantity" text="x1" />
-                <Label fx:id="summaryColaPrice" layoutX="37" layoutY="24" mouseTransparent="true" prefHeight="13" prefWidth="54" styleClass="item-price" text="1.00 JOD" />
-              </children>
-            </Pane>
-          </children>
-        </Pane>
-        <Pane fx:id="orderHistoryPanel" layoutX="358" layoutY="172" prefHeight="351" prefWidth="365" styleClass="surface">
-          <children>
-            <Label fx:id="historyTitle" layoutX="13" layoutY="9" mouseTransparent="true" prefHeight="25" prefWidth="250" styleClass="section-title" text="Order History" />
-            <Button fx:id="seeAllOrdersButton" layoutX="280" layoutY="9" mnemonicParsing="false" prefHeight="25" prefWidth="65" style="-fx-padding: 0 8 0 0;" styleClass="text-link" text="See All" />
-            <Pane layoutX="345" layoutY="16" mouseTransparent="true" prefHeight="12" prefWidth="12">
-              <children>
-                <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                  <transforms>
-                    <Scale x="0.5" y="0.5" />
-                  </transforms>
-                </SVGPath>
-              </children>
-            </Pane>
-            <Pane fx:id="historyHeader" layoutX="12" layoutY="43" prefHeight="26" prefWidth="341" styleClass="table-heading">
-              <children>
-                <Label fx:id="columnOrder" layoutX="3" layoutY="4" mouseTransparent="true" prefHeight="18" prefWidth="89" styleClass="table-header" text="Order" />
-                <Label fx:id="columnRestaurant" layoutX="100" layoutY="4" mouseTransparent="true" prefHeight="18" prefWidth="69" styleClass="table-header" text="Restaurant" />
-                <Label fx:id="columnItems" layoutX="171" layoutY="4" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-header" text="Items" />
-                <Label fx:id="columnTotal" layoutX="209" layoutY="4" mouseTransparent="true" prefHeight="18" prefWidth="50" styleClass="table-header" text="Total" />
-                <Label fx:id="columnStatus" layoutX="264" layoutY="4" mouseTransparent="true" prefHeight="18" prefWidth="63" styleClass="table-header" text="Status" />
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12456" layoutX="12" layoutY="74" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12456Button" accessibleText="Order BR12456, Burger House, On the Way" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12456" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="49" minX="883" minY="385" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12456" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12456" />
-                <Label fx:id="orderDateBR12456" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Today,&#10;2:15 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12456" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Burger House" />
-                <Label fx:id="cuisineBR12456" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Fast Food" />
-                <Label fx:id="itemsBR12456" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="3 items" />
-                <Label fx:id="totalBR12456" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="7.50 JOD" />
-                <Label fx:id="statusBR12456" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-transit" text="On the Way" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12412" layoutX="12" layoutY="118" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12412Button" accessibleText="Order BR12412, Pizza Town, Delivered" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12412" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="51" minX="883" minY="453" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12412" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12412" />
-                <Label fx:id="orderDateBR12412" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Mar 25, 2024&#10;7:30 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12412" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Pizza Town" />
-                <Label fx:id="cuisineBR12412" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Pizza" />
-                <Label fx:id="itemsBR12412" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="2 items" />
-                <Label fx:id="totalBR12412" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="6.00 JOD" />
-                <Label fx:id="statusBR12412" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-delivered" text="Delivered" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12398" layoutX="12" layoutY="162" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12398Button" accessibleText="Order BR12398, Sushi World, Delivered" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12398" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="54" minX="883" minY="528" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12398" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12398" />
-                <Label fx:id="orderDateBR12398" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Mar 22, 2024&#10;6:20 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12398" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Sushi World" />
-                <Label fx:id="cuisineBR12398" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Asian" />
-                <Label fx:id="itemsBR12398" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="4 items" />
-                <Label fx:id="totalBR12398" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="12.00 JOD" />
-                <Label fx:id="statusBR12398" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-delivered" text="Delivered" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12345" layoutX="12" layoutY="206" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12345Button" accessibleText="Order BR12345, Chicken Land, Delivered" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12345" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="53" minX="883" minY="606" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12345" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12345" />
-                <Label fx:id="orderDateBR12345" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Mar 18, 2024&#10;8:10 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12345" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Chicken Land" />
-                <Label fx:id="cuisineBR12345" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Chicken" />
-                <Label fx:id="itemsBR12345" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="3 items" />
-                <Label fx:id="totalBR12345" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="8.50 JOD" />
-                <Label fx:id="statusBR12345" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-delivered" text="Delivered" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12301" layoutX="12" layoutY="250" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12301Button" accessibleText="Order BR12301, Pasta Corner, Delivered" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12301" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="55" minX="883" minY="682" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12301" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12301" />
-                <Label fx:id="orderDateBR12301" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Mar 12, 2024&#10;1:25 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12301" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Pasta Corner" />
-                <Label fx:id="cuisineBR12301" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Italian" />
-                <Label fx:id="itemsBR12301" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="2 items" />
-                <Label fx:id="totalBR12301" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="5.00 JOD" />
-                <Label fx:id="statusBR12301" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-delivered" text="Delivered" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-            <Pane fx:id="historyRowBR12287" layoutX="12" layoutY="294" prefHeight="44" prefWidth="341" styleClass="plain">
-              <children>
-                <Button fx:id="orderBR12287Button" accessibleText="Order BR12287, Healthy Bowl, Cancelled" layoutX="0" layoutY="0" mnemonicParsing="false" prefHeight="44" prefWidth="341" styleClass="history-row" text="" />
-                <ImageView fx:id="historyImageBR12287" fitHeight="32" fitWidth="32" layoutX="2" layoutY="5" mouseTransparent="true" preserveRatio="false" smooth="true">
-                  <image>
-                    <Image url="@assets/reference.jpg" />
-                  </image>
-                  <viewport>
-                    <Rectangle2D height="55" minX="883" minY="761" width="53" />
-                  </viewport>
-                  <clip>
-                    <Rectangle arcHeight="8" arcWidth="8" height="32" width="32" />
-                  </clip>
-                </ImageView>
-                <Label fx:id="orderIdBR12287" layoutX="40" layoutY="3" mouseTransparent="true" prefHeight="16" prefWidth="55" styleClass="order-id" text="#BR12287" />
-                <Label fx:id="orderDateBR12287" layoutX="40" layoutY="19" mouseTransparent="true" prefHeight="23" prefWidth="55" styleClass="order-date" text="Mar 5, 2024&#10;7:45 PM" wrapText="true" />
-                <Label fx:id="restaurantBR12287" layoutX="100" layoutY="5" mouseTransparent="true" prefHeight="17" prefWidth="69" styleClass="history-restaurant" text="Healthy Bowl" />
-                <Label fx:id="cuisineBR12287" layoutX="100" layoutY="22" mouseTransparent="true" prefHeight="14" prefWidth="69" styleClass="history-cuisine" text="Healthy" />
-                <Label fx:id="itemsBR12287" layoutX="171" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="36" styleClass="table-value" text="3 items" />
-                <Label fx:id="totalBR12287" layoutX="209" layoutY="12" mouseTransparent="true" prefHeight="18" prefWidth="54" styleClass="table-value" text="9.00 JOD" />
-                <Label fx:id="statusBR12287" alignment="CENTER" layoutX="264" layoutY="12" mouseTransparent="true" prefHeight="20" prefWidth="63" styleClass="status-cancelled" text="Cancelled" />
-                <Pane layoutX="331" layoutY="16" mouseTransparent="true" prefHeight="11" prefWidth="11">
-                  <children>
-                    <SVGPath content="M8 4 L16 12 L8 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                      <transforms>
-                        <Scale x="0.4583333333333333" y="0.4583333333333333" />
-                      </transforms>
-                    </SVGPath>
-                  </children>
-                </Pane>
-              </children>
-            </Pane>
-          </children>
-        </Pane>
-      </children>
-    </Pane>
-  </children>
-</AnchorPane>
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.CustomerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.MyOrdersController">
+    <left>
+        <CustomerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="17" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="My Orders" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Every meal, from the first click to your doorstep." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="12">
+                <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="240" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="orders" size="23"/>
+                    </StackPane>
+                    <VBox spacing="4">
+                        <Label fx:id="totalOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="Total orders" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="240" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="clock" size="23"/>
+                    </StackPane>
+                    <VBox spacing="4">
+                        <Label fx:id="activeOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="In progress" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="240" styleClass="stat-card,stat-complete">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="check" size="23"/>
+                    </StackPane>
+                    <VBox spacing="4">
+                        <Label fx:id="deliveredOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="Delivered" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+            </HBox>
+            <SplitPane fx:id="ordersSplit" dividerPositions="0.39" VBox.vgrow="ALWAYS" styleClass="orders-split">
+                <items>
+                    <VBox minWidth="225" spacing="12">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label text="Order history" styleClass="section-heading" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                        </HBox>
+                        <ComboBox fx:id="statusFilter" maxWidth="Infinity" styleClass="filter-combo"/>
+                        <ListView fx:id="ordersList" VBox.vgrow="ALWAYS" styleClass="order-list"/>
+                    </VBox>
+                    <BorderPane minWidth="300" styleClass="receipt-panel">
+                        <center>
+                            <ScrollPane fx:id="orderDetailsScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="receipt-scroll">
+                                <VBox spacing="16" styleClass="receipt-content">
+                                    <Label fx:id="emptyDetailLabel" text="Your order details will appear here. Choose an order from the list to get started." wrapText="true" maxWidth="Infinity" styleClass="empty-message"/>
+                                    <VBox fx:id="orderDetail" spacing="17">
+                                        <HBox spacing="10" alignment="TOP_LEFT">
+                                            <VBox spacing="5" minWidth="0" HBox.hgrow="ALWAYS">
+                                                <Label fx:id="detailTitle" styleClass="receipt-title" wrapText="true"/>
+                                                <Label fx:id="detailType" styleClass="muted-small" wrapText="true"/>
+                                            </VBox>
+                                            <Label fx:id="detailStatus" styleClass="status-badge" wrapText="true" minWidth="80" maxWidth="115"/>
+                                        </HBox>
+                                        <HBox spacing="12" alignment="CENTER_LEFT">
+                                            <StackPane styleClass="restaurant-symbol">
+                                                <UiIcon name="restaurant" size="23"/>
+                                            </StackPane>
+                                            <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                                <Label text="FROM THE KITCHEN" styleClass="eyebrow"/>
+                                                <Label fx:id="detailRestaurant" styleClass="item-heading" wrapText="true" maxWidth="Infinity"/>
+                                            </VBox>
+                                        </HBox>
+                                        <Separator/>
+                                        <HBox>
+                                            <Label text="YOUR ITEMS" styleClass="eyebrow" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                            <Label text="AMOUNT" styleClass="eyebrow"/>
+                                        </HBox>
+                                        <VBox fx:id="orderItems" spacing="14"/>
+                                        <Separator/>
+                                        <VBox spacing="11">
+                                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                                <Label text="Subtotal" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="subtotalValue" styleClass="summary-value" minWidth="-Infinity"/>
+                                            </HBox>
+                                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                                <Label text="Fees / adjustments" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="deliveryValue" styleClass="summary-value" minWidth="-Infinity"/>
+                                            </HBox>
+                                        </VBox>
+                                        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="receipt-total">
+                                            <Label text="Total paid / due" styleClass="total-caption" HBox.hgrow="ALWAYS" maxWidth="Infinity" wrapText="true"/>
+                                            <Label fx:id="totalValue" styleClass="total-number" minWidth="-Infinity"/>
+                                        </HBox>
+                                        <VBox spacing="7">
+                                            <Label text="DELIVERY DETAILS" styleClass="eyebrow"/>
+                                            <Label fx:id="detailAddress" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
+                                        </VBox>
+                                        <HBox spacing="12" alignment="TOP_LEFT">
+                                            <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                                                <Label text="DRIVER" styleClass="eyebrow"/>
+                                                <Label fx:id="detailDriver" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
+                                            </VBox>
+                                        </HBox>
+                                        <Label fx:id="detailPayment" styleClass="payment-note" wrapText="true" maxWidth="Infinity"/>
+                                    </VBox>
+                                </VBox>
+                            </ScrollPane>
+                        </center>
+                        <bottom>
+                            <VBox styleClass="receipt-actions">
+                                <Button text="Cancel order" onAction="#handleCancelOrder" styleClass="danger-button" fx:id="cancelOrderButton" maxWidth="Infinity"/>
+                            </VBox>
+                        </bottom>
+                    </BorderPane>
+                </items>
+            </SplitPane>
+            <Label fx:id="feedbackLabel" wrapText="true" maxWidth="Infinity" styleClass="feedback" minHeight="26"/>
+        </VBox>
+    </center>
+</BorderPane>

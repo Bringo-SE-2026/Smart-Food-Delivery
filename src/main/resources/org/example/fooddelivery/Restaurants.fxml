@@ -1,234 +1,87 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import java.lang.String?>
-<?import javafx.collections.FXCollections?>
-<?import javafx.geometry.Rectangle2D?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.control.ToggleGroup?>
-<?import javafx.scene.image.Image?>
-<?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.shape.Circle?>
-<?import javafx.scene.shape.Line?>
-<?import javafx.scene.shape.Rectangle?>
-<?import javafx.scene.shape.SVGPath?>
-<?import javafx.scene.transform.Scale?>
-<?import javafx.scene.layout.FlowPane?>
-<?import javafx.scene.control.ScrollPane?>
-
-<AnchorPane xmlns="http://javafx.com/javafx/21.0.6" xmlns:fx="http://javafx.com/fxml/1" fx:id="restaurantsRoot" maxHeight="550.0" maxWidth="900.0" minHeight="550.0" minWidth="900.0" prefHeight="550.0" prefWidth="900.0" styleClass="app-root" stylesheets="@restaurants.css" fx:controller="org.example.fooddelivery.presentation.RestaurantsController">
-    <children>
-        <Pane fx:id="sidebar" layoutX="0" layoutY="0" prefHeight="550" prefWidth="155" styleClass="sidebar">
-            <children>
-                <ImageView fx:id="sidebarLogo" fitHeight="57" fitWidth="62" layoutX="47" layoutY="19" preserveRatio="false" smooth="true">
-                    <image>
-                        <Image url="@/bringo_logo.png" />
-                    </image>
-                    <viewport>
-                        <Rectangle2D height="745" minX="305" minY="37" width="820" />
-                    </viewport>
-                </ImageView>
-                <Label fx:id="brandName" alignment="CENTER" layoutX="21" layoutY="78" prefHeight="30" prefWidth="114" styleClass="brand" text="BRINGO" />
-                <Button fx:id="navHome" layoutX="12" layoutY="126" mnemonicParsing="false" onAction="#handleHome" focusTraversable="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Home" />
-                <Pane layoutX="27" layoutY="134" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 10 L12 2 L21 10 L21 22 L15 22 L15 15 L9 15 L9 22 L3 22 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navRestaurants" layoutX="12" layoutY="166" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-active" text="Restaurants" />
-                <Pane layoutX="27" layoutY="174" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 2 L3 9 Q6 12 9 9 L9 2 M6 2 L6 23 M18 2 Q13 5 14 14 L19 14 M19 2 L19 23" fill="TRANSPARENT" stroke="#092535" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navMyOrders" layoutX="12" layoutY="210" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="My Orders" disable="true" />
-                <Pane layoutX="27" layoutY="218" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M8 4 L4 4 L4 23 L20 23 L20 4 L16 4 M9 2 L15 2 L15 6 L9 6 Z M8 11 L16 11 M8 16 L16 16" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navCart" layoutX="12" layoutY="254" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Cart" disable="true" />
-                <Pane layoutX="27" layoutY="262" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M1 3 L4 3 L7 17 L20 17 L23 7 L5 7 M8 21 A1.5 1.5 0 1 0 8.1 21 M19 21 A1.5 1.5 0 1 0 19.1 21" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navProfile" layoutX="12" layoutY="298" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Profile" onAction="#handleProfile" />
-                <Pane layoutX="27" layoutY="306" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Label fx:id="cartCount" alignment="CENTER" layoutX="103" layoutY="259" mouseTransparent="true" prefHeight="25" prefWidth="24" styleClass="cart-count" text="3" visible="false" />
-                <Line endX="138" endY="390" startX="22" startY="390" stroke="#365460" />
-                <Button fx:id="logoutButton" layoutX="12" layoutY="403" mnemonicParsing="false" prefHeight="38" prefWidth="132" styleClass="nav-button" text="Logout" onAction="#handleLogout" />
-                <Pane layoutX="27" layoutY="411" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M12 3 L3 3 L3 23 L12 23 M9 13 L24 13 M19 8 L24 13 L19 18" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-            </children>
-        </Pane>
-        <Pane fx:id="mainPanel" layoutX="155" layoutY="5" prefHeight="540" prefWidth="740" styleClass="main-panel">
-            <children>
-                <Label fx:id="pageTitle" layoutX="18" layoutY="11" prefHeight="40" prefWidth="500" styleClass="page-title" text="Available Restaurants" />
-                <Label fx:id="subtitleLabel" layoutX="20" layoutY="51" prefHeight="22" prefWidth="430" styleClass="subtitle" text="Find your next favorite meal" />
-                <Button fx:id="locationButton" layoutX="475" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="168" styleClass="location-button" alignment="CENTER_LEFT" text="Your Location" onAction="#handleHome" />
-                <Pane layoutX="487" layoutY="28" mouseTransparent="true" prefHeight="14" prefWidth="14">
-                    <children>
-                        <SVGPath content="M12 23 Q2 12 5 6 Q8 -1 15 2 Q26 6 12 23 Z M12 7 A3 3 0 1 0 12.1 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.5833333333333334" y="0.5833333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Pane layoutX="620" layoutY="29" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                    <children>
-                        <SVGPath content="M5 8 L12 15 L19 8" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="notificationsButton" layoutX="658" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="32" styleClass="icon-button" text="" disable="true" />
-                <Pane layoutX="665" layoutY="25" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 19 L21 19 Q18 16 18 9 Q18 3 12 3 Q6 3 6 9 Q6 16 3 19 Z M10 22 Q12 24 14 22 M12 1 L12 3" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Circle centerX="683" centerY="23" fill="#F3AE29" mouseTransparent="true" radius="3.6" />
-                <Button fx:id="profileButton" layoutX="704" layoutY="19" mnemonicParsing="false" prefHeight="31" prefWidth="31" styleClass="avatar-button" text="" onAction="#handleProfile" />
-                <Pane layoutX="711" layoutY="25" mouseTransparent="true" prefHeight="17" prefWidth="17">
-                    <children>
-                        <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#817360" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.7083333333333334" y="0.7083333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <TextField fx:id="searchField" layoutX="18" layoutY="119" prefHeight="39" prefWidth="710" promptText="Search restaurants or cuisines..." styleClass="search-field" onAction="#handleSearch" />
-                <Pane layoutX="31" layoutY="129" mouseTransparent="true" prefHeight="19" prefWidth="19">
-                    <children>
-                        <SVGPath content="M10 2 A8 8 0 1 0 10.1 2 M16 16 L23 23" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.7916666666666666" y="0.7916666666666666" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="searchButton" layoutX="630" layoutY="123" mnemonicParsing="false" prefHeight="31" prefWidth="94" styleClass="gold-button" text="Search" onAction="#handleSearch" />
-                <ToggleButton fx:id="categoryAll" layoutX="18" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="62" selected="true" style="-fx-padding: 0;" styleClass="category-button" text="All" onAction="#filterByCategory">
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.RestaurantsController">
+    <left>
+        <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="17" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="pageTitle" text="Available Restaurants" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label fx:id="subtitleLabel" text="Find your next favorite meal" styleClass="subtitle" wrapText="true"/>
+                </VBox>
+                <HBox spacing="10" alignment="CENTER_RIGHT">
+                    <Button text="Your Location" onAction="#handleHome" styleClass="location-button" fx:id="locationButton" minWidth="165" maxWidth="240" prefHeight="36">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="pin" size="17"/>
+                        </graphic>
+                    </Button>
+                    <Button fx:id="notificationsButton" onAction="#handleMyOrders" prefHeight="36" prefWidth="36" styleClass="secondary-button">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="orders" size="17"/>
+                        </graphic>
+                    </Button>
+                    <Button fx:id="profileButton" onAction="#handleProfile" prefHeight="36" prefWidth="36" styleClass="secondary-button">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="user" size="17"/>
+                        </graphic>
+                    </Button>
+                </HBox>
+            </HBox>
+            <HBox spacing="10">
+                <TextField fx:id="searchField" promptText="Search restaurants or cuisines..." onAction="#handleSearch" HBox.hgrow="ALWAYS" prefHeight="39" styleClass="search-field"/>
+                <Button text="Search" onAction="#handleSearch" styleClass="primary-button" fx:id="searchButton" minWidth="90" prefHeight="39"/>
+            </HBox>
+            <FlowPane hgap="8" vgap="8" styleClass="category-row">
+                <ToggleButton fx:id="categoryAll" text="All" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="true">
                     <toggleGroup>
-                        <ToggleGroup fx:id="categoryGroup" />
+                        <ToggleGroup fx:id="categoryGroup"/>
                     </toggleGroup>
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="grid" size="18"/>
+                    </graphic>
                 </ToggleButton>
-                <ToggleButton fx:id="categoryFastFood" layoutX="90" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="104" selected="false" styleClass="category-button" text="Fast Food" toggleGroup="$categoryGroup" onAction="#filterByCategory" />
-                <Pane layoutX="101" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
-                    <children>
-                        <SVGPath content="M2 10 Q2 1 12 1 Q22 1 22 10 Z M1 13 L23 13 M2 17 L22 17 M3 20 Q3 23 6 23 L18 23 Q21 23 21 20 Z M8 5 L8 6 M15 5 L15 6" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ToggleButton fx:id="categoryPizza" layoutX="204" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="82" selected="false" styleClass="category-button" text="Pizza" toggleGroup="$categoryGroup" onAction="#filterByCategory" />
-                <Pane layoutX="215" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
-                    <children>
-                        <SVGPath content="M3 23 L12 2 Q21 5 23 13 Z M12 6 Q17 7 20 12 M10 14 L10 15 M15 14 L15 15 M7 19 L7 20" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ToggleButton fx:id="categoryAsian" layoutX="296" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="87" selected="false" styleClass="category-button" text="Asian" toggleGroup="$categoryGroup" onAction="#filterByCategory" />
-                <Pane layoutX="307" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
-                    <children>
-                        <SVGPath content="M2 13 L22 13 Q20 23 12 23 Q4 23 2 13 Z M1 10 L23 10 M9 8 L16 1 M14 8 L21 1 M5 7 Q3 5 6 2" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ToggleButton fx:id="categoryChicken" layoutX="393" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="96" selected="false" styleClass="category-button" text="Chicken" toggleGroup="$categoryGroup" onAction="#filterByCategory" />
-                <Pane layoutX="404" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
-                    <children>
-                        <SVGPath content="M10 14 Q3 12 8 5 Q13 -1 20 4 Q26 10 18 15 Q14 17 12 16 L7 22 Q3 26 1 22 Q0 19 3 18 Q0 15 3 14 Q6 12 7 16 Z" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ToggleButton fx:id="categoryHealthy" layoutX="499" layoutY="171" mnemonicParsing="false" prefHeight="37" prefWidth="94" selected="false" styleClass="category-button" text="Healthy" toggleGroup="$categoryGroup" onAction="#filterByCategory" />
-                <Pane layoutX="510" layoutY="181" mouseTransparent="true" prefHeight="20" prefWidth="20">
-                    <children>
-                        <SVGPath content="M12 22 L12 13 Q12 2 23 2 Q24 13 12 17 M12 22 L12 13 Q11 3 1 2 Q0 13 12 17 M12 17 L20 6 M12 17 L4 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.8333333333333334" y="0.8333333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ComboBox fx:id="sortComboBox" layoutX="603" layoutY="171" prefHeight="37" prefWidth="125" styleClass="sort-combo" onAction="#handleSearch">
-          
-  
-          </ComboBox>
-                <Pane layoutX="614" layoutY="182" mouseTransparent="true" prefHeight="17" prefWidth="17">
-                    <children>
-                        <SVGPath content="M2 5 L22 5 M2 12 L22 12 M2 19 L22 19 M7 2 L7 8 M17 9 L17 15 M9 16 L9 22" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.7083333333333334" y="0.7083333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <ScrollPane layoutX="18" layoutY="225" prefWidth="710" prefHeight="280" fitToWidth="true" hbarPolicy="NEVER" styleClass="restaurant-list-scroll">
-                    <content>
-                        <FlowPane fx:id="restaurantGrid" hgap="10" vgap="14" prefWrapLength="710" prefWidth="710" />
-                    </content>
-                </ScrollPane>
-                <Label fx:id="noRestaurantsLabel" layoutX="30" layoutY="260" prefWidth="660" text="No matching open restaurants found." visible="false" managed="false" styleClass="subtitle" />
-                <Label fx:id="feedbackLabel" layoutX="20" layoutY="510" prefWidth="700" style="-fx-text-fill: #a33b3b; -fx-font-size: 11px;" />
-            </children>
-        </Pane>
-    </children>
-</AnchorPane>
+                <ToggleButton fx:id="categoryFastFood" text="Fast Food" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="burger" size="18"/>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="categoryPizza" text="Pizza" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="pizza" size="18"/>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="categoryAsian" text="Asian" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="bowl" size="18"/>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="categoryChicken" text="Chicken" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="chicken" size="18"/>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="categoryHealthy" text="Healthy" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                    <graphic>
+                        <org.example.fooddelivery.presentation.UiIcon name="leaf" size="18"/>
+                    </graphic>
+                </ToggleButton>
+            </FlowPane>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Label text="Open near you" styleClass="section-heading"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Sort by" styleClass="muted"/>
+                <ComboBox fx:id="sortComboBox" onAction="#handleSearch" prefWidth="145" styleClass="filter-combo"/>
+            </HBox>
+            <ScrollPane fx:id="restaurantsScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+                <VBox spacing="16" styleClass="scroll-content">
+                    <Label fx:id="noRestaurantsLabel" text="No matching open restaurants found." wrapText="true" visible="false" managed="false" styleClass="empty-message"/>
+                    <FlowPane fx:id="restaurantGrid" hgap="14" vgap="14" prefWrapLength="700"/>
+                </VBox>
+            </ScrollPane>
+            <Label fx:id="feedbackLabel" styleClass="feedback" wrapText="true" maxWidth="Infinity"/>
+        </VBox>
+    </center>
+</BorderPane>

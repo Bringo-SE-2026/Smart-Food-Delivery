@@ -1,223 +1,180 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.geometry.Rectangle2D?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.shape.*?>
-<?import javafx.scene.transform.*?>
-
-<AnchorPane xmlns="http://javafx.com/javafx/21.0.6" xmlns:fx="http://javafx.com/fxml/1" fx:id="homeRoot" maxHeight="550.0" maxWidth="900.0" minHeight="550.0" minWidth="900.0" prefHeight="550.0" prefWidth="900.0" styleClass="app-root" stylesheets="@home.css" fx:controller="org.example.fooddelivery.presentation.CustomerDashboardController">
-    <children>
-        <Pane fx:id="sidebar" layoutX="0" layoutY="0" prefHeight="550" prefWidth="155" styleClass="sidebar">
-            <children>
-                <ImageView fx:id="sidebarLogo" fitHeight="57" fitWidth="62" layoutX="47" layoutY="19" preserveRatio="false" smooth="true">
-                    <image>
-                        <Image url="@/bringo_logo.png" />
-                    </image>
-                    <viewport>
-                        <Rectangle2D height="745" minX="305" minY="37" width="820" />
-                    </viewport>
-                </ImageView>
-                <Label fx:id="brandName" alignment="CENTER" layoutX="21" layoutY="78" prefHeight="30" prefWidth="114" styleClass="brand" text="BRINGO" />
-                <Button fx:id="navHome" layoutX="12" layoutY="126" mnemonicParsing="false" focusTraversable="false" prefHeight="36" prefWidth="132" styleClass="nav-active" text="Home" />
-                <Pane layoutX="27" layoutY="134" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 10 L12 2 L21 10 L21 22 L15 22 L15 15 L9 15 L9 22 L3 22 Z" fill="TRANSPARENT" stroke="#092535" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navRestaurants" focusTraversable="false" layoutX="12" layoutY="166" mnemonicParsing="false" onAction="#handleOrderNow" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Restaurants" />
-                <Pane layoutX="27" layoutY="174" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 2 L3 9 Q6 12 9 9 L9 2 M6 2 L6 23 M18 2 Q13 5 14 14 L19 14 M19 2 L19 23" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navMyOrders" layoutX="12" layoutY="210" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="My Orders" disable="true" />
-                <Pane layoutX="27" layoutY="218" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M8 4 L4 4 L4 23 L20 23 L20 4 L16 4 M9 2 L15 2 L15 6 L9 6 Z M8 11 L16 11 M8 16 L16 16" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navCart" layoutX="12" layoutY="254" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Cart" disable="true" />
-                <Pane layoutX="27" layoutY="262" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M1 3 L4 3 L7 17 L20 17 L23 7 L5 7 M8 21 A1.5 1.5 0 1 0 8.1 21 M19 21 A1.5 1.5 0 1 0 19.1 21" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="navProfile" layoutX="12" layoutY="298" mnemonicParsing="false" prefHeight="36" prefWidth="132" styleClass="nav-button" text="Profile" onAction="#handleProfile" />
-                <Pane layoutX="27" layoutY="306" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Label fx:id="cartCount" alignment="CENTER" layoutX="103" layoutY="259" mouseTransparent="true" prefHeight="25" prefWidth="24" styleClass="cart-count" text="3" visible="false" />
-                <Line endX="138" endY="390" startX="22" startY="390" stroke="#365460" />
-                <Button fx:id="logoutButton" layoutX="12" layoutY="403" mnemonicParsing="false" prefHeight="38" prefWidth="132" styleClass="nav-button" text="Logout" onAction="#handleLogout" />
-                <Pane layoutX="27" layoutY="411" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M12 3 L3 3 L3 23 L12 23 M9 13 L24 13 M19 8 L24 13 L19 18" fill="TRANSPARENT" stroke="#FFFFFF" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-            </children>
-        </Pane>
-        <Pane fx:id="mainPanel" layoutX="155" layoutY="5" prefHeight="540" prefWidth="740" styleClass="main-panel">
-            <children>
-                <Label fx:id="welcomeLabel" layoutX="19" layoutY="9" prefHeight="39" prefWidth="390" styleClass="page-title" text="Welcome back!" />
-                <Label layoutX="20" layoutY="48" prefHeight="22" prefWidth="425" styleClass="subtitle" text="What would you like to order today?" />
-                <Button fx:id="locationButton" layoutX="475" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="168" styleClass="location-button" alignment="CENTER_LEFT" text="Your Location" onAction="#handleLocation" />
-                <Pane layoutX="487" layoutY="28" mouseTransparent="true" prefHeight="14" prefWidth="14">
-                    <children>
-                        <SVGPath content="M12 23 Q2 12 5 6 Q8 -1 15 2 Q26 6 12 23 Z M12 7 A3 3 0 1 0 12.1 7" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.5833333333333334" y="0.5833333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Pane layoutX="620" layoutY="29" mouseTransparent="true" prefHeight="13" prefWidth="13">
-                    <children>
-                        <SVGPath content="M5 8 L12 15 L19 8" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.5416666666666666" y="0.5416666666666666" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Button fx:id="notificationsButton" layoutX="658" layoutY="18" mnemonicParsing="false" prefHeight="34" prefWidth="32" styleClass="icon-button" text="" disable="true" />
-                <Pane layoutX="665" layoutY="25" mouseTransparent="true" prefHeight="21" prefWidth="21">
-                    <children>
-                        <SVGPath content="M3 19 L21 19 Q18 16 18 9 Q18 3 12 3 Q6 3 6 9 Q6 16 3 19 Z M10 22 Q12 24 14 22 M12 1 L12 3" fill="TRANSPARENT" stroke="#0A1C2C" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.875" y="0.875" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <Circle centerX="683" centerY="23" fill="#F3AE29" mouseTransparent="true" radius="3.6" />
-                <Button fx:id="profileButton" layoutX="704" layoutY="19" mnemonicParsing="false" prefHeight="31" prefWidth="31" styleClass="avatar-button" text="" onAction="#handleProfile" />
-                <Pane layoutX="711" layoutY="25" mouseTransparent="true" prefHeight="17" prefWidth="17">
-                    <children>
-                        <SVGPath content="M12 2 A5 5 0 1 0 12.1 2 M3 23 L3 20 Q3 14 12 14 Q21 14 21 20 L21 23 Z" fill="TRANSPARENT" stroke="#817360" strokeLineCap="ROUND" strokeLineJoin="ROUND" strokeWidth="1.65">
-                            <transforms>
-                                <Scale x="0.7083333333333334" y="0.7083333333333334" />
-                            </transforms>
-                        </SVGPath>
-                    </children>
-                </Pane>
-                <TextField fx:id="searchField" layoutX="18" layoutY="79" prefHeight="36" prefWidth="600" promptText="Search for restaurants, food, or cuisine ..." styleClass="search-field" onAction="#handleSearch" />
-                <Button fx:id="searchButton" layoutX="624" layoutY="82" mnemonicParsing="false" onAction="#handleSearch" prefHeight="30" prefWidth="96" styleClass="gold-button" text="Search" />
-                <ToggleButton fx:id="categoryAll" layoutX="18" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="65" selected="true" styleClass="category-button" text="All">
-                    <toggleGroup>
-                        <ToggleGroup fx:id="categoryGroup" />
-                    </toggleGroup>
-                </ToggleButton>
-                <ToggleButton fx:id="categoryFastFood" layoutX="93" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="104" styleClass="category-button" text="Fast Food" toggleGroup="$categoryGroup" />
-                <ToggleButton fx:id="categoryPizza" layoutX="207" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="91" styleClass="category-button" text="Pizza" toggleGroup="$categoryGroup" />
-                <ToggleButton fx:id="categoryChicken" layoutX="308" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="96" styleClass="category-button" text="Chicken" toggleGroup="$categoryGroup" />
-                <ToggleButton fx:id="categoryDesserts" layoutX="414" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="98" styleClass="category-button" text="Desserts" toggleGroup="$categoryGroup" />
-                <ToggleButton fx:id="categoryDrinks" layoutX="522" layoutY="125" mnemonicParsing="false" onAction="#filterByCategory" prefHeight="34" prefWidth="91" styleClass="category-button" text="Drinks" toggleGroup="$categoryGroup" />
-                <Pane fx:id="heroBanner" layoutX="18" layoutY="170" prefHeight="145" prefWidth="518" styleClass="hero">
-                    <children>
-                        <Label fx:id="heroTitle" layoutX="25" layoutY="18" prefHeight="33" prefWidth="470" styleClass="hero-title" text="Your Favorite Meals" />
-                        <Label layoutX="25" layoutY="55" prefHeight="22" prefWidth="250" styleClass="hero-subtitle" text="Just a Few Clicks Away" />
-                        <Button fx:id="orderNowButton" layoutX="25" layoutY="95" mnemonicParsing="false" onAction="#handleOrderNow" prefHeight="32" prefWidth="125" styleClass="gold-button" text="Order Now" />
-                    </children>
-                </Pane>
-                <Pane fx:id="ordersPanel" layoutX="550" layoutY="170" prefHeight="145" prefWidth="173" styleClass="orders-panel">
-                    <children>
-                        <Label layoutX="12" layoutY="8" prefHeight="24" prefWidth="105" styleClass="section-title" text="My Orders" />
-                        <Button fx:id="viewAllOrdersButton" layoutX="111" layoutY="9" mnemonicParsing="false" prefHeight="24" prefWidth="57" styleClass="text-link" text="View All" disable="true" />
-                        <Pane layoutX="10" layoutY="41" prefHeight="42" prefWidth="157">
-                            <children>
-                                <Label layoutX="10" layoutY="4" styleClass="order-title" text="Active Orders" />
-                                <Label layoutX="10" layoutY="22" styleClass="order-caption" text="Not available yet" />
-                                <Label alignment="CENTER" layoutX="130" layoutY="11" styleClass="order-count" text="—" />
-                            </children>
-                        </Pane>
-                        <Pane layoutX="10" layoutY="90" prefHeight="42" prefWidth="157">
-                            <children>
-                                <Label layoutX="10" layoutY="4" styleClass="order-title" text="Available Offers" />
-                                <Label layoutX="10" layoutY="22" styleClass="order-caption" text="Not available yet" />
-                                <Label alignment="CENTER" layoutX="130" layoutY="11" styleClass="order-count" text="—" />
-                            </children>
-                        </Pane>
-                    </children>
-                </Pane>
-                <Label layoutX="20" layoutY="321" prefHeight="27" prefWidth="450" styleClass="section-title-large" text="Open Restaurants" />
-                <Label fx:id="noRestaurantsLabel" layoutX="20" layoutY="378" prefHeight="34" prefWidth="520" text="No matching restaurants found." visible="false" managed="false" style="-fx-text-fill: #627486; -fx-font-size: 13px; -fx-font-weight: bold;" />
-                <Pane fx:id="restaurantCard1" layoutX="20" layoutY="350" prefHeight="185" prefWidth="166" styleClass="restaurant-card" style="-fx-background-color: #FFFFFF; -fx-background-radius: 13; -fx-border-color: #DCE5ED; -fx-border-radius: 13; -fx-border-width: 1; -fx-effect: dropshadow(gaussian, rgba(17, 42, 61, 0.15), 12, 0.15, 0, 3);">
-                    <children>
-                        <Pane layoutX="12" layoutY="0" mouseTransparent="true" prefHeight="4" prefWidth="142" style="-fx-background-color: #F4B432; -fx-background-radius: 0 0 5 5;" />
-                        <Label layoutX="12" layoutY="14" prefHeight="18" text="RESTAURANT" style="-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #A37B28;" />
-                        <Label fx:id="statusBadge1" alignment="CENTER" layoutX="111" layoutY="13" prefHeight="20" prefWidth="43" text="Open" style="-fx-background-color: #DFF5E5; -fx-background-radius: 12; -fx-text-fill: #247449; -fx-font-size: 10px; -fx-font-weight: bold;" />
-                        <Label fx:id="restaurantName1" layoutX="12" layoutY="43" prefHeight="24" prefWidth="142" text="" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #132C40;" />
-                        <Label fx:id="cuisine1" layoutX="12" layoutY="70" prefHeight="17" prefWidth="142" text="" style="-fx-font-size: 11px; -fx-text-fill: #738596;" />
-                        <Line startX="12" startY="96" endX="154" endY="96" stroke="#E4EAF0" />
-                        <Label fx:id="availableCount1" layoutX="12" layoutY="106" prefHeight="25" prefWidth="142" text="0 items available" style="-fx-background-color: #F3F7FB; -fx-background-radius: 7; -fx-padding: 0 0 0 8; -fx-text-fill: #35516A; -fx-font-size: 11px;" />
-                        <Button fx:id="viewMenu1" layoutX="10" layoutY="145" mnemonicParsing="false" onAction="#handleOpenMenu" prefHeight="30" prefWidth="146" styleClass="gold-button" text="View Menu" />
-                    </children>
-                </Pane>
-                <Pane fx:id="restaurantCard2" layoutX="199" layoutY="350" prefHeight="185" prefWidth="166" styleClass="restaurant-card" style="-fx-background-color: #FFFFFF; -fx-background-radius: 13; -fx-border-color: #DCE5ED; -fx-border-radius: 13; -fx-border-width: 1; -fx-effect: dropshadow(gaussian, rgba(17, 42, 61, 0.15), 12, 0.15, 0, 3);">
-                    <children>
-                        <Pane layoutX="12" layoutY="0" mouseTransparent="true" prefHeight="4" prefWidth="142" style="-fx-background-color: #F4B432; -fx-background-radius: 0 0 5 5;" />
-                        <Label layoutX="12" layoutY="14" prefHeight="18" text="RESTAURANT" style="-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #A37B28;" />
-                        <Label fx:id="statusBadge2" alignment="CENTER" layoutX="111" layoutY="13" prefHeight="20" prefWidth="43" text="Open" style="-fx-background-color: #DFF5E5; -fx-background-radius: 12; -fx-text-fill: #247449; -fx-font-size: 10px; -fx-font-weight: bold;" />
-                        <Label fx:id="restaurantName2" layoutX="12" layoutY="43" prefHeight="24" prefWidth="142" text="" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #132C40;" />
-                        <Label fx:id="cuisine2" layoutX="12" layoutY="70" prefHeight="17" prefWidth="142" text="" style="-fx-font-size: 11px; -fx-text-fill: #738596;" />
-                        <Line startX="12" startY="96" endX="154" endY="96" stroke="#E4EAF0" />
-                        <Label fx:id="availableCount2" layoutX="12" layoutY="106" prefHeight="25" prefWidth="142" text="0 items available" style="-fx-background-color: #F3F7FB; -fx-background-radius: 7; -fx-padding: 0 0 0 8; -fx-text-fill: #35516A; -fx-font-size: 11px;" />
-                        <Button fx:id="viewMenu2" layoutX="10" layoutY="145" mnemonicParsing="false" onAction="#handleOpenMenu" prefHeight="30" prefWidth="146" styleClass="gold-button" text="View Menu" />
-                    </children>
-                </Pane>
-                <Pane fx:id="restaurantCard3" layoutX="378" layoutY="350" prefHeight="185" prefWidth="166" styleClass="restaurant-card" style="-fx-background-color: #FFFFFF; -fx-background-radius: 13; -fx-border-color: #DCE5ED; -fx-border-radius: 13; -fx-border-width: 1; -fx-effect: dropshadow(gaussian, rgba(17, 42, 61, 0.15), 12, 0.15, 0, 3);">
-                    <children>
-                        <Pane layoutX="12" layoutY="0" mouseTransparent="true" prefHeight="4" prefWidth="142" style="-fx-background-color: #F4B432; -fx-background-radius: 0 0 5 5;" />
-                        <Label layoutX="12" layoutY="14" prefHeight="18" text="RESTAURANT" style="-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #A37B28;" />
-                        <Label fx:id="statusBadge3" alignment="CENTER" layoutX="111" layoutY="13" prefHeight="20" prefWidth="43" text="Open" style="-fx-background-color: #DFF5E5; -fx-background-radius: 12; -fx-text-fill: #247449; -fx-font-size: 10px; -fx-font-weight: bold;" />
-                        <Label fx:id="restaurantName3" layoutX="12" layoutY="43" prefHeight="24" prefWidth="142" text="" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #132C40;" />
-                        <Label fx:id="cuisine3" layoutX="12" layoutY="70" prefHeight="17" prefWidth="142" text="" style="-fx-font-size: 11px; -fx-text-fill: #738596;" />
-                        <Line startX="12" startY="96" endX="154" endY="96" stroke="#E4EAF0" />
-                        <Label fx:id="availableCount3" layoutX="12" layoutY="106" prefHeight="25" prefWidth="142" text="0 items available" style="-fx-background-color: #F3F7FB; -fx-background-radius: 7; -fx-padding: 0 0 0 8; -fx-text-fill: #35516A; -fx-font-size: 11px;" />
-                        <Button fx:id="viewMenu3" layoutX="10" layoutY="145" mnemonicParsing="false" onAction="#handleOpenMenu" prefHeight="30" prefWidth="146" styleClass="gold-button" text="View Menu" />
-                    </children>
-                </Pane>
-                <Pane fx:id="restaurantCard4" layoutX="557" layoutY="350" prefHeight="185" prefWidth="166" styleClass="restaurant-card" style="-fx-background-color: #FFFFFF; -fx-background-radius: 13; -fx-border-color: #DCE5ED; -fx-border-radius: 13; -fx-border-width: 1; -fx-effect: dropshadow(gaussian, rgba(17, 42, 61, 0.15), 12, 0.15, 0, 3);">
-                    <children>
-                        <Pane layoutX="12" layoutY="0" mouseTransparent="true" prefHeight="4" prefWidth="142" style="-fx-background-color: #F4B432; -fx-background-radius: 0 0 5 5;" />
-                        <Label layoutX="12" layoutY="14" prefHeight="18" text="RESTAURANT" style="-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #A37B28;" />
-                        <Label fx:id="statusBadge4" alignment="CENTER" layoutX="111" layoutY="13" prefHeight="20" prefWidth="43" text="Open" style="-fx-background-color: #DFF5E5; -fx-background-radius: 12; -fx-text-fill: #247449; -fx-font-size: 10px; -fx-font-weight: bold;" />
-                        <Label fx:id="restaurantName4" layoutX="12" layoutY="43" prefHeight="24" prefWidth="142" text="" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #132C40;" />
-                        <Label fx:id="cuisine4" layoutX="12" layoutY="70" prefHeight="17" prefWidth="142" text="" style="-fx-font-size: 11px; -fx-text-fill: #738596;" />
-                        <Line startX="12" startY="96" endX="154" endY="96" stroke="#E4EAF0" />
-                        <Label fx:id="availableCount4" layoutX="12" layoutY="106" prefHeight="25" prefWidth="142" text="0 items available" style="-fx-background-color: #F3F7FB; -fx-background-radius: 7; -fx-padding: 0 0 0 8; -fx-text-fill: #35516A; -fx-font-size: 11px;" />
-                        <Button fx:id="viewMenu4" layoutX="10" layoutY="145" mnemonicParsing="false" onAction="#handleOpenMenu" prefHeight="30" prefWidth="146" styleClass="gold-button" text="View Menu" />
-                    </children>
-                </Pane>
-            </children>
-        </Pane>
-    </children>
-</AnchorPane>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.CustomerDashboardController">
+    <left>
+        <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox styleClass="customer-content" spacing="18">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="welcomeLabel" text="Welcome back!" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="What would you like to order today?" styleClass="subtitle" wrapText="true"/>
+                </VBox>
+                <HBox spacing="10" alignment="CENTER_RIGHT">
+                    <Button text="Your Location" onAction="#handleLocation" styleClass="location-button" fx:id="locationButton" minWidth="165" maxWidth="240" prefHeight="36">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="pin" size="17"/>
+                        </graphic>
+                    </Button>
+                    <Button fx:id="notificationsButton" onAction="#handleMyOrders" prefHeight="36" prefWidth="36" styleClass="secondary-button">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="orders" size="17"/>
+                        </graphic>
+                    </Button>
+                    <Button fx:id="profileButton" onAction="#handleProfile" prefHeight="36" prefWidth="36" styleClass="secondary-button">
+                        <graphic>
+                            <org.example.fooddelivery.presentation.UiIcon name="user" size="17"/>
+                        </graphic>
+                    </Button>
+                </HBox>
+            </HBox>
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll" VBox.vgrow="ALWAYS">
+                <VBox spacing="18" styleClass="scroll-content">
+                    <HBox spacing="10">
+                        <TextField fx:id="searchField" promptText="Search for restaurants, food, or cuisine..." onAction="#handleSearch" HBox.hgrow="ALWAYS" prefHeight="39" styleClass="search-field"/>
+                        <Button text="Search" onAction="#handleSearch" styleClass="primary-button" fx:id="searchButton" minWidth="90" prefHeight="39"/>
+                    </HBox>
+                    <FlowPane hgap="8" vgap="8" styleClass="category-row">
+                        <ToggleButton fx:id="categoryAll" text="All" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="true">
+                            <toggleGroup>
+                                <ToggleGroup fx:id="categoryGroup"/>
+                            </toggleGroup>
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="grid" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="categoryFastFood" text="Fast Food" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="burger" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="categoryPizza" text="Pizza" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="pizza" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="categoryChicken" text="Chicken" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="chicken" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="categoryDesserts" text="Desserts" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="cake" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="categoryDrinks" text="Drinks" onAction="#filterByCategory" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$categoryGroup">
+                            <graphic>
+                                <org.example.fooddelivery.presentation.UiIcon name="drink" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                    </FlowPane>
+                    <HBox spacing="16" alignment="TOP_LEFT">
+                        <VBox fx:id="heroBanner" spacing="9" styleClass="hero" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label text="Just a Few Clicks Away" styleClass="hero-eyebrow"/>
+                            <Label fx:id="heroTitle" text="Your Favorite Meals" styleClass="hero-title" wrapText="true" maxWidth="Infinity"/>
+                            <Button text="Order Now" onAction="#handleOrderNow" styleClass="primary-button" fx:id="orderNowButton">
+                                <graphic>
+                                    <org.example.fooddelivery.presentation.UiIcon name="arrow" size="17"/>
+                                </graphic>
+                            </Button>
+                        </VBox>
+                        <VBox fx:id="ordersPanel" spacing="11" styleClass="home-orders" prefWidth="230" minWidth="205" maxWidth="260">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="My Orders" styleClass="section-heading"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="View All" onAction="#handleMyOrders" styleClass="text-button" fx:id="viewAllOrdersButton"/>
+                            </HBox>
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="icon-tile">
+                                    <org.example.fooddelivery.presentation.UiIcon name="clock" size="20"/>
+                                </StackPane>
+                                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                    <Label text="Active Orders" styleClass="item-heading"/>
+                                    <Label text="In progress" styleClass="muted-small"/>
+                                </VBox>
+                                <Label fx:id="activeOrdersCount" text="0" styleClass="home-count"/>
+                            </HBox>
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="icon-tile">
+                                    <org.example.fooddelivery.presentation.UiIcon name="check" size="20"/>
+                                </StackPane>
+                                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                    <Label text="Completed" styleClass="item-heading"/>
+                                    <Label text="Delivered orders" styleClass="muted-small"/>
+                                </VBox>
+                                <Label fx:id="completedOrdersCount" text="0" styleClass="home-count"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT">
+                        <Label text="Open Restaurants" styleClass="section-heading"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="See all restaurants" onAction="#handleOrderNow" styleClass="text-button"/>
+                    </HBox>
+                    <Label fx:id="noRestaurantsLabel" text="No matching restaurants found." visible="false" managed="false" wrapText="true" styleClass="feedback"/>
+                    <FlowPane fx:id="homeRestaurantGrid" hgap="14" vgap="14" prefWrapLength="700">
+                        <VBox fx:id="restaurantCard1" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="restaurant-symbol">
+                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                </StackPane>
+                                <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="restaurantName1" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
+                                    <Label fx:id="cuisine1" styleClass="muted"/>
+                                </VBox>
+                                <Label fx:id="statusBadge1" text="Open" styleClass="status-badge,status-delivered"/>
+                            </HBox>
+                            <Label fx:id="availableCount1" text="0 items available" maxWidth="Infinity" styleClass="availability-label"/>
+                            <Button text="View Menu" onAction="#handleOpenMenu" styleClass="menu-button" fx:id="viewMenu1" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox fx:id="restaurantCard2" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="restaurant-symbol">
+                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                </StackPane>
+                                <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="restaurantName2" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
+                                    <Label fx:id="cuisine2" styleClass="muted"/>
+                                </VBox>
+                                <Label fx:id="statusBadge2" text="Open" styleClass="status-badge,status-delivered"/>
+                            </HBox>
+                            <Label fx:id="availableCount2" text="0 items available" maxWidth="Infinity" styleClass="availability-label"/>
+                            <Button text="View Menu" onAction="#handleOpenMenu" styleClass="menu-button" fx:id="viewMenu2" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox fx:id="restaurantCard3" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="restaurant-symbol">
+                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                </StackPane>
+                                <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="restaurantName3" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
+                                    <Label fx:id="cuisine3" styleClass="muted"/>
+                                </VBox>
+                                <Label fx:id="statusBadge3" text="Open" styleClass="status-badge,status-delivered"/>
+                            </HBox>
+                            <Label fx:id="availableCount3" text="0 items available" maxWidth="Infinity" styleClass="availability-label"/>
+                            <Button text="View Menu" onAction="#handleOpenMenu" styleClass="menu-button" fx:id="viewMenu3" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox fx:id="restaurantCard4" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="restaurant-symbol">
+                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                </StackPane>
+                                <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="restaurantName4" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
+                                    <Label fx:id="cuisine4" styleClass="muted"/>
+                                </VBox>
+                                <Label fx:id="statusBadge4" text="Open" styleClass="status-badge,status-delivered"/>
+                            </HBox>
+                            <Label fx:id="availableCount4" text="0 items available" maxWidth="Infinity" styleClass="availability-label"/>
+                            <Button text="View Menu" onAction="#handleOpenMenu" styleClass="menu-button" fx:id="viewMenu4" maxWidth="Infinity"/>
+                        </VBox>
+                    </FlowPane>
+                </VBox>
+            </ScrollPane>
+        </VBox>
+    </center>
+</BorderPane>
