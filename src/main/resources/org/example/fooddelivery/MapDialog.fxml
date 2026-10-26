@@ -1,31 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
 <?import javafx.scene.web.WebView?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
 
-<AnchorPane prefHeight="520.0" prefWidth="650.0" style="-fx-background-color: #021928;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.fooddelivery.presentation.MapDialogController">
-    <children>
-
-        <Label layoutX="20.0" layoutY="14.0" text="Select Delivery Location" textFill="#FFF7EC">
-            <font>
-                <Font name="Georgia Bold" size="20.0" />
-            </font>
-        </Label>
-        <Label fx:id="statusLabel" layoutX="20.0" layoutY="40.0" text="Click anywhere on the map to place your delivery pin" textFill="#D8A347">
-            <font>
-                <Font size="13.0" />
-            </font>
-        </Label>
-
-
-        <WebView fx:id="webView" layoutX="20.0" layoutY="68.0" prefHeight="380.0" prefWidth="610.0" />
-
-
-        <Button fx:id="confirmButton" disable="true" layoutX="480.0" layoutY="462.0" mnemonicParsing="false" onAction="#handleConfirm" prefHeight="38.0" prefWidth="150.0" style="-fx-background-color: #DFA525; -fx-background-radius: 8; -fx-text-fill: #01223D; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;" text="Confirm Location" />
-
-        <Button layoutX="375.0" layoutY="462.0" mnemonicParsing="false" onAction="#handleCancel" prefHeight="38.0" prefWidth="90.0" style="-fx-background-color: transparent; -fx-border-color: #D8A347; -fx-border-radius: 8; -fx-text-fill: #FFF7EC; -fx-font-size: 13px; -fx-cursor: hand;" text="Cancel" />
-    </children>
-</AnchorPane>
+<BorderPane prefHeight="520.0" prefWidth="650.0" minHeight="420.0" minWidth="520.0" styleClass="app-root" stylesheets="@customer-theme.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.fooddelivery.presentation.MapDialogController">
+    <top>
+        <VBox spacing="6.0" styleClass="map-heading">
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <UiIcon name="pin" size="22.0" />
+                <Label styleClass="section-heading" text="Select Delivery Location" />
+            </HBox>
+            <Label fx:id="statusLabel" styleClass="muted" text="Click anywhere on the map to place your delivery pin" wrapText="true" />
+        </VBox>
+    </top>
+    <center>
+        <WebView fx:id="webView" BorderPane.alignment="CENTER">
+            <BorderPane.margin>
+                <Insets left="20.0" right="20.0" />
+            </BorderPane.margin>
+        </WebView>
+    </center>
+    <bottom>
+        <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="map-actions">
+            <Button mnemonicParsing="false" onAction="#handleCancel" prefHeight="36.0" prefWidth="95.0" styleClass="secondary-button" text="Cancel" />
+            <Button fx:id="confirmButton" disable="true" mnemonicParsing="false" onAction="#handleConfirm" prefHeight="36.0" prefWidth="150.0" styleClass="primary-button" text="Confirm Location" />
+        </HBox>
+    </bottom>
+</BorderPane>
