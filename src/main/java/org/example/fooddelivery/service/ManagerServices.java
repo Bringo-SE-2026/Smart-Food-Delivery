@@ -149,18 +149,29 @@ public final class ManagerServices {
 
     public Order assignDriver(User manager, int orderId, DriverSelectionStrategy strategy) {
         requireManager(manager);
+
         orderRepository.syncFromDatabase();
         driverRepository.syncFromDatabase();
+
         Order order = orderRepository.findById(orderId);
+
         if (order == null) {
             throw new NoSuchElementException("Order not found with ID: " + orderId);
         }
+
+        Order workingCopy = order.copyForUpdate();
+
+        DeliveryService selector = new DeliveryService(driverRepository, strategy);
+        selector.assignDriver(workingCopy);
+
+        Driver selectedDriver = workingCopy.getDriver();
+
+        driverRepository.saveDriver(selectedDriver);
+        orderRepository.saveOrder(workingCopy);
+
+        order.setDriver(selectedDriver);
         deliveryService.setDriverSelectionStrategy(strategy);
-        deliveryService.assignDriver(order);
-        if (order.getDriver() != null) {
-            driverRepository.saveDriver(order.getDriver());
-        }
-        orderRepository.saveOrder(order);
+
         return order;
     }
 
