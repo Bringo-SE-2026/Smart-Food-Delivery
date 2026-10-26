@@ -1,5 +1,6 @@
 package org.example.fooddelivery.presentation;
 
+import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -12,15 +13,18 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Pane;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.concurrent.Task;
-import org.example.fooddelivery.service.GeocodingService;
 
+import org.example.fooddelivery.domain.Order;
+import org.example.fooddelivery.domain.OrderStatus;
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.domain.User;
 import org.example.fooddelivery.persistence.RestaurantRepository;
+import org.example.fooddelivery.persistence.UserRepository;
+import org.example.fooddelivery.service.GeocodingService;
 import org.example.fooddelivery.service.RestaurantService;
 
 import java.io.IOException;
@@ -31,7 +35,7 @@ import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public class CustomerDashboardController implements Initializable, UserAwareController {
+public class CustomerDashboardController extends CustomerPageController implements Initializable {
 
     private static final Logger LOGGER =
             Logger.getLogger(CustomerDashboardController.class.getName());
@@ -68,6 +72,8 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
     @FXML private Label availableCount4;
 
     @FXML private Label noRestaurantsLabel;
+    @FXML private Label activeOrdersCount;
+    @FXML private Label completedOrdersCount;
 
     private RestaurantService restaurantService;
     private User currentUser;
@@ -75,7 +81,12 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
     private Task<String> locationTask;
     private List<Restaurant> displayedRestaurants = new ArrayList<>();
 
-    public void setCurrentUser(User user) {
+    @Override
+    protected void onSessionReady() {
+        applyUser(session.user());
+    }
+
+    private void applyUser(User user) {
         cancelLocationLookup();
         this.currentUser = user;
         welcomeLabel.setTooltip(null);
@@ -88,37 +99,66 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
         }
 
         String name = user.getFullName();
-
         if (name == null || name.isBlank()) {
             name = user.getUsername();
         }
 
         welcomeLabel.setText(name == null || name.isBlank() ? "Welcome back!" : "Welcome back, " + name + "!");
-        if (name != null && !name.isBlank()) welcomeLabel.setTooltip(new javafx.scene.control.Tooltip(name));
+        if (name != null && !name.isBlank()) {
+            welcomeLabel.setTooltip(new Tooltip(name));
+        }
 
         String address = user.getAddress();
-
         if (address != null && !address.isBlank()) {
             locationButton.setText(address);
-            locationButton.setTooltip(new javafx.scene.control.Tooltip(address));
+            locationButton.setTooltip(new Tooltip(address));
         } else {
             locationButton.setText("Your Location");
         }
+
+        if (session != null && activeOrdersCount != null && completedOrdersCount != null) {
+            read(
+                    () -> session.services().customerOrders().list(user),
+                    userOrders -> {
+                        long active = userOrders.stream()
+                                .filter(o -> o.getOrderStatus() != OrderStatus.DELIVERED && o.getOrderStatus() != OrderStatus.CANCELLED)
+                                .count();
+                        long completed = userOrders.stream()
+                                .filter(o -> o.getOrderStatus() == OrderStatus.DELIVERED)
+                                .count();
+                        activeOrdersCount.setText(Long.toString(active));
+                        completedOrdersCount.setText(Long.toString(completed));
+                    },
+                    err -> {
+                        activeOrdersCount.setText("0");
+                        completedOrdersCount.setText("0");
+                    });
+        }
+        loadOpenRestaurants();
     }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        restaurantService = new RestaurantService(new RestaurantRepository());
-        loadOpenRestaurants();
+        RestaurantRepository repo = new RestaurantRepository();
+        restaurantService = new RestaurantService(repo);
+        displayRestaurants(restaurantService.getOpenRestaurants());
     }
 
     private void loadOpenRestaurants() {
-        try {
+        if (session != null) {
+            read(
+                    () -> {
+                        restaurantService = session.services().restaurants();
+                        return restaurantService.getOpenRestaurants();
+                    },
+                    this::displayRestaurants,
+                    e -> {
+                        LOGGER.log(Level.WARNING, "Error loading restaurants", e);
+                        displayRestaurants(new ArrayList<>());
+                        noRestaurantsLabel.setText("Could not load restaurants. Please try again.");
+                    });
+        } else {
             displayRestaurants(restaurantService.getOpenRestaurants());
-        } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Error loading restaurants", e);
-            displayRestaurants(new ArrayList<>());
-            noRestaurantsLabel.setText("Could not load restaurants. Please try again.");
         }
     }
 
@@ -163,10 +203,7 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
                 badges[i].setText("Open");
 
                 String category = restaurant.getCategory();
-
-                cuisines[i].setText(
-                        category != null ? category : "Uncategorized"
-                );
+                cuisines[i].setText(category != null ? category : "Uncategorized");
 
                 int count = restaurantService
                         .getAvailableMenu(restaurant.getId())
@@ -181,7 +218,6 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
         }
 
         boolean noResults = displayedRestaurants.isEmpty();
-
         noRestaurantsLabel.setVisible(noResults);
         noRestaurantsLabel.setManaged(noResults);
     }
@@ -196,7 +232,6 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
         if (categoryGroup.getSelectedToggle() == null) {
             categoryGroup.selectToggle(categoryAll);
         }
-
         applyFilters();
     }
 
@@ -208,12 +243,9 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
 
     @FXML
     public void handleOpenMenu(ActionEvent event) {
-        int selectedIndex =
-                getCardIndexFromSource((Node) event.getSource());
+        int selectedIndex = getCardIndexFromSource((Node) event.getSource());
 
-        if (selectedIndex >= 0 &&
-                selectedIndex < displayedRestaurants.size()) {
-
+        if (selectedIndex >= 0 && selectedIndex < displayedRestaurants.size()) {
             Restaurant restaurant = displayedRestaurants.get(selectedIndex);
             openMenuDialog(restaurant);
         }
@@ -235,36 +267,25 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
     }
 
     private void openMenuDialog(Restaurant restaurant) {
-        try { CustomerNavigation.menu(welcomeLabel, restaurant, currentUser); }
-        catch (IOException e) {
+        try {
+            CustomerNavigation.menu(welcomeLabel, restaurant, currentUser);
+        } catch (IOException e) {
             LOGGER.log(Level.WARNING, "Failed to open restaurant menu", e);
             CustomerNavigation.showError(welcomeLabel, "Could not open the restaurant menu. Please try again.");
         }
     }
 
+    @Override
     @FXML
     public void handleLogout(ActionEvent event) {
-        try {
-            cancelLocationLookup();
-            CustomerNavigation.logout((Node) event.getSource());
-            setCurrentUser(null);
-        } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Failed to logout", e);
-            CustomerNavigation.showError(welcomeLabel, "Could not open the sign-in screen.");
-        }
+        cancelLocationLookup();
+        super.handleLogout(event);
     }
-
-
 
     @FXML
     private void handleOrderNow(ActionEvent event) {
-        try {
-            cancelLocationLookup();
-            CustomerNavigation.restaurants((Node) event.getSource(), currentUser);
-        } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Failed to open restaurants", e);
-            CustomerNavigation.showError(welcomeLabel, "Could not open the restaurants screen.");
-        }
+        cancelLocationLookup();
+        handleRestaurants(event);
     }
 
     @FXML
@@ -276,7 +297,10 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
             MapDialogController controller = loader.getController();
             Stage stage = new Stage();
             stage.setTitle("Select Delivery Location");
-            stage.setScene(new Scene(root));
+            stage.setMinWidth(520);
+            stage.setMinHeight(420);
+            stage.setResizable(true);
+            stage.setScene(new Scene(root, 650, 520));
             stage.initOwner(locationButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             controller.setDialogStage(stage);
@@ -301,8 +325,11 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
                 selectedUser.setLatitude(latitude);
                 selectedUser.setLongitude(longitude);
                 selectedUser.setAddress(task.getValue());
+                Thread dbThread = new Thread(() -> new UserRepository().updateUser(selectedUser), "bringo-user-save");
+                dbThread.setDaemon(true);
+                dbThread.start();
                 locationButton.setText(task.getValue());
-                locationButton.setTooltip(new javafx.scene.control.Tooltip(task.getValue()));
+                locationButton.setTooltip(new Tooltip(task.getValue()));
                 locationButton.setDisable(false);
                 locationTask = null;
             });
@@ -329,16 +356,14 @@ public class CustomerDashboardController implements Initializable, UserAwareCont
             String address = currentUser == null ? null : currentUser.getAddress();
             locationButton.setText(address == null || address.isBlank() ? "Your Location" : address);
         }
-        locationButton.setDisable(false);
-    }
-    @FXML
-    private void handleProfile() {
-        try {
-            cancelLocationLookup();
-            CustomerNavigation.profile(welcomeLabel, currentUser);
-        } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Failed to open profile", e);
-            CustomerNavigation.showError(welcomeLabel, "Could not open your profile. Please try again.");
+        if (locationButton != null) {
+            locationButton.setDisable(false);
         }
+    }
+
+    @Override
+    public void dispose() {
+        cancelLocationLookup();
+        super.dispose();
     }
 }
