@@ -1,9 +1,31 @@
 package org.example.fooddelivery.persistence;
 
-import org.example.fooddelivery.domain.*;
+import org.example.fooddelivery.domain.BicycleDriver;
+import org.example.fooddelivery.domain.CarDriver;
+import org.example.fooddelivery.domain.Driver;
+import org.example.fooddelivery.domain.ElectricVehicleDriver;
+import org.example.fooddelivery.domain.ExpressOrder;
+import org.example.fooddelivery.domain.MenuItem;
+import org.example.fooddelivery.domain.MotorcycleDriver;
+import org.example.fooddelivery.domain.Order;
+import org.example.fooddelivery.domain.OrderItem;
+import org.example.fooddelivery.domain.OrderStatus;
+import org.example.fooddelivery.domain.Restaurant;
+import org.example.fooddelivery.domain.Role;
+import org.example.fooddelivery.domain.ScheduledOrder;
+import org.example.fooddelivery.domain.StandardOrder;
+import org.example.fooddelivery.domain.User;
 import org.example.fooddelivery.presentation.DatabaseConnection;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -11,19 +33,26 @@ import java.util.logging.Logger;
 
 public class OrderRepository implements OrderStorage {
     private static final Logger LOGGER = Logger.getLogger(OrderRepository.class.getName());
-    private static final List<Order> sharedOrders = new ArrayList<>();
-    private final List<Order> orderList = new ArrayList<>();
+    private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Order> orderList;
 
-    public OrderRepository() {
-        List<OrderItem> orderItemList = new ArrayList<>();
-        MenuItem menuItem = new MenuItem(1, "Burger", 20.0, true);
+    public OrderRepository() { this(true); }
 
-        orderItemList.add(new OrderItem(menuItem, 3));
-        User customer = new User("Ahmad", "123123", Role.Customer);
-        Restaurant restaurant = new Restaurant(1, "Burger King", true);
-        restaurant.addMenuItem(menuItem);
-        Order order = new Order(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus");
-        orderList.add(order);
+    public OrderRepository(boolean useShared) {
+        orderList = useShared ? sharedOrders : new java.util.concurrent.CopyOnWriteArrayList<>();
+        if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
+        synchronized (orderList) {
+            if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
+            List<OrderItem> orderItemList = new ArrayList<>();
+            MenuItem menuItem = new MenuItem(1, "Burger", 20.0, true);
+
+            orderItemList.add(new OrderItem(menuItem, 3));
+            User customer = new User("Nbogh", "124124.g", Role.Customer);
+            Restaurant restaurant = new Restaurant(1, "Burger King", true, 32.2211, 35.2544);
+            restaurant.addMenuItem(menuItem);
+            Order order = new Order(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus");
+            orderList.add(order);
+        }
     }
 
     public List<Order> getAllOrders() {
@@ -36,8 +65,16 @@ public class OrderRepository implements OrderStorage {
             return customerOrders;
         }
 
-        String sql = "SELECT o.order_id, o.total_price, o.final_price, o.delivery_distance, " +
-                "o.delivery_address, o.order_status, o.is_paid, " +
+        if (!DatabaseConnection.isConfigured()) {
+            for (Order o : orderList) {
+                if (o.getCustomer() != null && username.equalsIgnoreCase(o.getCustomer().getUsername()))
+                    customerOrders.add(o);
+            }
+            return customerOrders;
+        }
+
+        String sql = "SELECT o.order_id, o.order_type, o.scheduled_delivery_time, o.total_price, o.final_price, " +
+                "o.delivery_distance, o.delivery_address, o.order_status, o.is_paid, " +
                 "r.restaurant_id, r.name AS r_name, r.is_open, r.category " +
                 "FROM orders o " +
                 "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id " +
@@ -61,15 +98,22 @@ public class OrderRepository implements OrderStorage {
                     List<OrderItem> items = loadOrderItems(conn, orderId);
                     User user = new User(username, "", Role.Customer);
 
-                    Order order = new Order(
-                            orderId,
-                            user,
-                            restaurant,
-                            items,
-                            rs.getDouble("total_price"),
-                            rs.getDouble("delivery_distance"),
-                            rs.getString("delivery_address")
-                    );
+                    double totalPrice = rs.getDouble("total_price");
+                    double distance = rs.getDouble("delivery_distance");
+                    String address = rs.getString("delivery_address");
+                    String orderType = rs.getString("order_type");
+                    Timestamp schedTs = rs.getTimestamp("scheduled_delivery_time");
+
+                    Order order;
+                    if ("EXPRESS".equalsIgnoreCase(orderType)) {
+                        order = new ExpressOrder(orderId, user, restaurant, items, totalPrice, distance, address);
+                    } else if ("SCHEDULED".equalsIgnoreCase(orderType) && schedTs != null) {
+                        order = ScheduledOrder.fromStorage(
+                                orderId, user, restaurant, items, totalPrice, distance, address,
+                                schedTs.toLocalDateTime());
+                    } else {
+                        order = new StandardOrder(orderId, user, restaurant, items, totalPrice, distance, address);
+                    }
                     order.setFinalPrice(rs.getDouble("final_price"));
                     order.setPaid(rs.getBoolean("is_paid"));
 
@@ -82,15 +126,9 @@ public class OrderRepository implements OrderStorage {
                 return customerOrders;
             }
         } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "Failed to query customer orders from Neon DB, using local cache: {0}", e.getMessage());
+            throw new IllegalStateException("Could not load the customer's orders.", e);
         }
 
-        for (Order o : sharedOrders) {
-            if (o.getCustomer() != null && username.equalsIgnoreCase(o.getCustomer().getUsername())) {
-                customerOrders.add(o);
-            }
-        }
-        return customerOrders;
     }
 
     private List<OrderItem> loadOrderItems(Connection conn, int orderId) throws SQLException {
@@ -118,22 +156,21 @@ public class OrderRepository implements OrderStorage {
     public void saveOrder(Order order) {
         if (order == null) return;
 
-        boolean updated = false;
-        for (int i = 0; i < orderList.size(); i++) {
-            if (orderList.get(i).getOrderID() == order.getOrderID()) {
-                orderList.set(i, order);
-                updated = true;
-                break;
+        if (DatabaseConnection.isConfigured()) saveOrderToDatabase(order);
+
+        for (Order existing : orderList) {
+            if (existing.getOrderID() == order.getOrderID()) {
+                if (existing != order && existing.getOrderStatus() != OrderStatus.CANCELLED
+                        && existing.getOrderStatus() != OrderStatus.DELIVERED) {
+                    existing.setDriver(order.getDriver());
+                    existing.setFinalPrice(order.getFinalPrice());
+                    existing.setPaid(order.isPaid());
+                    existing.setOrderStatus(order.getOrderStatus());
+                }
+                return;
             }
         }
-        if (!updated) {
-            orderList.add(order);
-        }
-
-        sharedOrders.removeIf(o -> o.getOrderID() == order.getOrderID());
-        sharedOrders.add(0, order);
-
-        saveOrderToDatabase(order);
+        orderList.add(order);
     }
 
     private void saveOrderToDatabase(Order order) {
@@ -150,61 +187,73 @@ public class OrderRepository implements OrderStorage {
                 "total_price, final_price, delivery_distance, delivery_address, order_status, is_paid, scheduled_delivery_time) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                 "ON CONFLICT (order_id) DO UPDATE SET " +
+                "order_type = EXCLUDED.order_type, " +
+                "scheduled_delivery_time = EXCLUDED.scheduled_delivery_time, " +
                 "driver_id = EXCLUDED.driver_id, final_price = EXCLUDED.final_price, " +
                 "order_status = EXCLUDED.order_status, is_paid = EXCLUDED.is_paid";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            try (PreparedStatement stmt = conn.prepareStatement(upsertOrderSql)) {
-                stmt.setInt(1, order.getOrderID());
-                stmt.setString(2, order.getCustomer() != null ? order.getCustomer().getUsername() : null);
-                if (order.getRestaurant() != null) {
-                    stmt.setInt(3, order.getRestaurant().getId());
-                } else {
-                    stmt.setNull(3, Types.INTEGER);
-                }
-                if (order.getDriver() != null) {
-                    stmt.setInt(4, order.getDriver().getDriverID());
-                } else {
-                    stmt.setNull(4, Types.INTEGER);
-                }
-                stmt.setString(5, orderType);
-                stmt.setDouble(6, order.getTotalPrice());
-                stmt.setDouble(7, order.getFinalPrice());
-                stmt.setDouble(8, order.getDeliveryDistance());
-                stmt.setString(9, order.getDeliveryAddress());
-                stmt.setString(10, order.getOrderStatus() != null ? order.getOrderStatus().name() : OrderStatus.PENDING.name());
-                stmt.setBoolean(11, order.isPaid());
-                if (scheduledTime != null) {
-                    stmt.setTimestamp(12, scheduledTime);
-                } else {
-                    stmt.setNull(12, Types.TIMESTAMP);
-                }
-                stmt.executeUpdate();
-            }
+            conn.setAutoCommit(false);
+            try {
 
-            if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
-                try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
-                    delStmt.setInt(1, order.getOrderID());
-                    delStmt.executeUpdate();
-                }
-
-                String insertItemSql = "INSERT INTO order_items (order_id, item_id, item_name, item_price, quantity) VALUES (?, ?, ?, ?, ?)";
-                try (PreparedStatement itemStmt = conn.prepareStatement(insertItemSql)) {
-                    for (OrderItem item : order.getOrderItemList()) {
-                        if (item.getMenuItem() != null) {
-                            itemStmt.setInt(1, order.getOrderID());
-                            itemStmt.setInt(2, item.getMenuItem().getId());
-                            itemStmt.setString(3, item.getMenuItem().getName());
-                            itemStmt.setDouble(4, item.getMenuItem().getPrice());
-                            itemStmt.setInt(5, item.getQuantity());
-                            itemStmt.addBatch();
-                        }
+                try (PreparedStatement stmt = conn.prepareStatement(upsertOrderSql)) {
+                    stmt.setInt(1, order.getOrderID());
+                    stmt.setString(2, order.getCustomer() != null ? order.getCustomer().getUsername() : null);
+                    if (order.getRestaurant() != null) {
+                        stmt.setInt(3, order.getRestaurant().getId());
+                    } else {
+                        stmt.setNull(3, Types.INTEGER);
                     }
-                    itemStmt.executeBatch();
+                    if (order.getDriver() != null) {
+                        stmt.setInt(4, order.getDriver().getDriverID());
+                    } else {
+                        stmt.setNull(4, Types.INTEGER);
+                    }
+                    stmt.setString(5, orderType);
+                    stmt.setDouble(6, order.getTotalPrice());
+                    stmt.setDouble(7, order.getFinalPrice());
+                    stmt.setDouble(8, order.getDeliveryDistance());
+                    stmt.setString(9, order.getDeliveryAddress());
+                    stmt.setString(10, order.getOrderStatus() != null ? order.getOrderStatus().name() : OrderStatus.PENDING.name());
+                    stmt.setBoolean(11, order.isPaid());
+                    if (scheduledTime != null) {
+                        stmt.setTimestamp(12, scheduledTime);
+                    } else {
+                        stmt.setNull(12, Types.TIMESTAMP);
+                    }
+                    stmt.executeUpdate();
                 }
+
+                if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
+                    try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
+                        delStmt.setInt(1, order.getOrderID());
+                        delStmt.executeUpdate();
+                    }
+
+                    String insertItemSql = "INSERT INTO order_items (order_id, item_id, item_name, item_price, quantity) VALUES (?, ?, ?, ?, ?)";
+                    try (PreparedStatement itemStmt = conn.prepareStatement(insertItemSql)) {
+                        for (OrderItem item : order.getOrderItemList()) {
+                            if (item.getMenuItem() != null) {
+                                itemStmt.setInt(1, order.getOrderID());
+                                itemStmt.setInt(2, item.getMenuItem().getId());
+                                itemStmt.setString(3, item.getMenuItem().getName());
+                                itemStmt.setDouble(4, item.getMenuItem().getPrice());
+                                itemStmt.setInt(5, item.getQuantity());
+                                itemStmt.addBatch();
+                            }
+                        }
+                        itemStmt.executeBatch();
+                    }
+                }
+                conn.commit();
+            } catch (SQLException txEx) {
+                conn.rollback();
+                throw txEx;
+            } finally {
+                conn.setAutoCommit(true);
             }
         } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "Order saved in memory (DB sync skipped/failed): {0}", e.getMessage());
+            throw new IllegalStateException("Could not save the order. No changes were committed.", e);
         }
     }
 
@@ -215,11 +264,107 @@ public class OrderRepository implements OrderStorage {
                 return order;
             }
         }
-        for (Order order : sharedOrders) {
-            if (order.getOrderID() == orderID) {
-                return order;
-            }
-        }
         return null;
+    }
+
+    public void syncFromDatabase() {
+        if (!DatabaseConnection.isConfigured()) return;
+        String sql = "SELECT o.order_id, o.customer_username, o.restaurant_id, o.driver_id, o.order_type, " +
+                "o.total_price, o.final_price, o.delivery_distance, o.delivery_address, " +
+                "o.order_status, o.is_paid, o.scheduled_delivery_time, " +
+                "r.name AS r_name, r.is_open, r.category, " +
+                "u.full_name, u.phone, " +
+                "d.driver_name, d.is_available AS d_avail, d.distance AS d_dist, d.eta_minutes AS d_eta, " +
+                "d.driver_type, d.max_delivery_distance_km, d.max_order_items, d.battery_percentage, d.max_range_km " +
+                "FROM orders o " +
+                "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id " +
+                "LEFT JOIN users u ON LOWER(o.customer_username) = LOWER(u.username) " +
+                "LEFT JOIN drivers d ON o.driver_id = d.driver_id " +
+                "ORDER BY o.created_at DESC, o.order_id DESC";
+
+        List<Order> loaded = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                int orderId = rs.getInt("order_id");
+                String username = rs.getString("customer_username");
+                User user = new User(username != null ? username : "Customer", "", Role.Customer);
+                user.setFullName(rs.getString("full_name"));
+                user.setPhone(rs.getString("phone"));
+
+                Restaurant restaurant = new Restaurant(
+                        rs.getInt("restaurant_id"),
+                        rs.getString("r_name") != null ? rs.getString("r_name") : "Restaurant",
+                        rs.getBoolean("is_open")
+                );
+                restaurant.setCategory(rs.getString("category") != null ? rs.getString("category") : "Fast Food");
+
+                List<OrderItem> items = loadOrderItems(conn, orderId);
+                double totalPrice = rs.getDouble("total_price");
+                double distance = rs.getDouble("delivery_distance");
+                String address = rs.getString("delivery_address");
+                String orderType = rs.getString("order_type");
+                Timestamp schedTs = rs.getTimestamp("scheduled_delivery_time");
+
+                Order order;
+                if ("EXPRESS".equalsIgnoreCase(orderType)) {
+                    order = new ExpressOrder(orderId, user, restaurant, items, totalPrice, distance, address);
+                } else if ("SCHEDULED".equalsIgnoreCase(orderType) && schedTs != null) {
+                    order = new ScheduledOrder(
+                            orderId, user, restaurant, items, totalPrice, distance, address,
+                            schedTs.toLocalDateTime(),
+                            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
+                    );
+                } else {
+                    order = new StandardOrder(orderId, user, restaurant, items, totalPrice, distance, address);
+                }
+
+                order.setFinalPrice(rs.getDouble("final_price"));
+                order.setPaid(rs.getBoolean("is_paid"));
+
+                String statusStr = rs.getString("order_status");
+                int driverId = rs.getInt("driver_id");
+                if (!rs.wasNull() && driverId > 0) {
+                    String dName = rs.getString("driver_name") != null ? rs.getString("driver_name") : ("Driver #" + driverId);
+                    boolean dAvail = rs.getBoolean("d_avail");
+                    double dDist = rs.getDouble("d_dist");
+                    double dEta = rs.getDouble("d_eta");
+                    String dType = rs.getString("driver_type");
+                    Driver driver;
+                    if ("BICYCLE".equalsIgnoreCase(dType)) {
+                        double maxD = rs.getDouble("max_delivery_distance_km");
+                        driver = new BicycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 5.0 : maxD);
+                    } else if ("MOTORCYCLE".equalsIgnoreCase(dType)) {
+                        double maxD = rs.getDouble("max_delivery_distance_km");
+                        driver = new MotorcycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 15.0 : maxD);
+                    } else if ("CAR".equalsIgnoreCase(dType)) {
+                        int maxI = rs.getInt("max_order_items");
+                        driver = new CarDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxI <= 0 ? 20 : maxI);
+                    } else if ("EV".equalsIgnoreCase(dType) || "ELECTRIC".equalsIgnoreCase(dType)) {
+                        double bat = rs.getDouble("battery_percentage");
+                        if (rs.wasNull() || bat < 0 || bat > 100) bat = 80.0;
+                        double rng = rs.getDouble("max_range_km");
+                        if (rs.wasNull() || rng <= 0) rng = 100.0;
+                        driver = new ElectricVehicleDriver(driverId, dName, dDist, dEta, bat, rng);
+                    } else {
+                        driver = new Driver(driverId, dName, dDist, dEta);
+                    }
+                    driver.setAvailable(dAvail);
+                    order.setDriver(driver);
+                }
+                if (statusStr != null) {
+                    order.setOrderStatus(OrderStatus.valueOf(statusStr));
+                }
+
+                loaded.add(order);
+            }
+
+            orderList.clear();
+            orderList.addAll(loaded);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not load orders from the database.", e);
+        }
     }
 }
