@@ -9,6 +9,8 @@ public class Restaurant {
     private boolean isOpen;
     private String category;
     private List<MenuItem> menu;
+    private Double latitude;
+    private Double longitude;
 
     public Restaurant() {
 
@@ -22,6 +24,12 @@ public class Restaurant {
         this.menu = new ArrayList<>();
     }
 
+    public Restaurant(int id, String name, boolean isOpen, Double latitude, Double longitude) {
+        this(id, name, isOpen);
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+
     public int getId() {
         return id;
     }
@@ -32,6 +40,10 @@ public class Restaurant {
 
     public boolean isOpen() {
         return isOpen;
+    }
+
+    public void setOpen(boolean open) {
+        this.isOpen = open;
     }
 
     public String getCategory() {
@@ -48,5 +60,21 @@ public class Restaurant {
 
     public void addMenuItem(MenuItem item) {
         this.menu.add(item);
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 }

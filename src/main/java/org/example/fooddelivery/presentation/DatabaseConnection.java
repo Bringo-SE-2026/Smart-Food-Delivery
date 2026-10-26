@@ -1,15 +1,21 @@
 package org.example.fooddelivery.presentation;
-
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection {
+public final class DatabaseConnection {
+    private DatabaseConnection() { }
 
-    private static final String URL = "jdbc:postgresql://ep-weathered-snow-b5tr8kpw-pooler.c-7.us-east-2.aws.neon.tech/neondb?user=neondb_owner&password=npg_aWf9gkeB0Uiu&sslmode=require&channelBinding=require";
+    public static boolean isConfigured() {
+        String url = System.getenv("BRINGO_DB_URL");
+        return url != null && !url.isBlank();
+    }
 
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL);
+        String url = System.getenv("BRINGO_DB_URL");
+        if (url == null || url.isBlank()) {
+            throw new SQLException("Database mode is not configured. Set BRINGO_DB_URL to use PostgreSQL.");
+        }
+        return DriverManager.getConnection(url);
     }
 }

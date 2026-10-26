@@ -91,6 +91,9 @@ public class Order {
      * @return the order item list
      */
     public List<OrderItem> getOrderItemList() {
+        if (orderItemList == null) return java.util.List.of();
+        if (orderStatus == OrderStatus.DELIVERED || orderStatus == OrderStatus.CANCELLED)
+            return java.util.Collections.unmodifiableList(orderItemList);
         return orderItemList;
     }
 
@@ -155,6 +158,9 @@ public class Order {
      * @param driver the driver assigned to the order
      */
     public void setDriver(Driver driver) {
+        if (this.orderStatus == OrderStatus.DELIVERED || this.orderStatus == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
+        }
         this.driver = driver;
     }
 
@@ -163,6 +169,13 @@ public class Order {
      * @param orderStatus the new order status
      */
     public void setOrderStatus(OrderStatus orderStatus) {
+        if (orderStatus == null) {
+            throw new IllegalArgumentException("Order status cannot be null.");
+        }
+        if ((this.orderStatus == OrderStatus.DELIVERED || this.orderStatus == OrderStatus.CANCELLED)
+                && this.orderStatus != orderStatus) {
+            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
+        }
         this.orderStatus = orderStatus;
     }
 
@@ -171,6 +184,9 @@ public class Order {
      * @param finalPrice the new final price
      */
     public void setFinalPrice(double finalPrice) {
+        if (this.orderStatus == OrderStatus.DELIVERED || this.orderStatus == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
+        }
         this.finalPrice = finalPrice;
     }
 
@@ -179,20 +195,51 @@ public class Order {
      * @param paid true if the order is paid, otherwise false
      */
     public void setPaid(boolean paid) {
-
+        if (this.orderStatus == OrderStatus.DELIVERED || this.orderStatus == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
+        }
         this.isPaid = paid;
+    }
+
+    /**
+     * Returns a separate order object for changes that must be saved before publishing.
+     * @return a copy with the same type, items, prices and delivery information
+     */
+    public Order copyForUpdate() {
+        List<OrderItem> items = orderItemList == null ? java.util.List.of()
+                : new java.util.ArrayList<>(orderItemList);
+        Order copy;
+        if (this instanceof ScheduledOrder scheduled) {
+            copy = ScheduledOrder.fromStorage(orderID, customer, restaurant, items, totalPrice,
+                    deliveryDistance, deliveryAddress, scheduled.getScheduledDeliveryTime());
+        } else if (this instanceof ExpressOrder) {
+            copy = new ExpressOrder(orderID, customer, restaurant, items, totalPrice,
+                    deliveryDistance, deliveryAddress);
+        } else if (this instanceof StandardOrder) {
+            copy = new StandardOrder(orderID, customer, restaurant, items, totalPrice,
+                    deliveryDistance, deliveryAddress);
+        } else {
+            copy = new Order(orderID, customer, restaurant, items, totalPrice,
+                    deliveryDistance, deliveryAddress);
+        }
+        copy.setDriver(driver);
+        copy.setFinalPrice(finalPrice);
+        copy.setPaid(isPaid);
+        copy.setOrderStatus(orderStatus);
+        return copy;
     }
 
     /**
      * Calculates the total quantity of items in the order.
      * @return the total number of items
      */
-    public int getTotalItemQuantity()
-    {
+    public int getTotalItemQuantity() {
+        if (orderItemList == null) {
+            return 0;
+        }
         int totalQuantity = 0;
-        for(OrderItem orderItem :orderItemList)
-        {
-            totalQuantity+= orderItem.getQuantity();
+        for (OrderItem orderItem : orderItemList) {
+            totalQuantity = Math.addExact(totalQuantity, orderItem.getQuantity());
         }
         return totalQuantity;
     }
