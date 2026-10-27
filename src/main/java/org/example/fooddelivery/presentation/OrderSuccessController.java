@@ -29,7 +29,9 @@ public class OrderSuccessController {
         statusValue.setText(order.getOrderStatus() == null
                 ? "Not available" : order.getOrderStatus().name().replace('_', ' '));
         subtotalValue.setText(money(order.getTotalPrice()));
-        deliveryFeeValue.setText(money(order.getFinalPrice() - order.getTotalPrice()));
+        double baseDeliveryFee = Math.max(0.0, order.getDeliveryDistance() * 1.5 + (order instanceof org.example.fooddelivery.domain.ExpressOrder exp ? exp.getExpressFee() : 0.0));
+        double adjustment = order.getFinalPrice() - (order.getTotalPrice() + baseDeliveryFee);
+        deliveryFeeValue.setText(Math.abs(adjustment) < 0.005 ? money(baseDeliveryFee) : money(baseDeliveryFee) + (adjustment < 0 ? " (Discount -" + money(Math.abs(adjustment)) + ")" : " (+" + money(adjustment) + ")"));
         finalTotalValue.setText(money(order.getFinalPrice()));
         String address = text(order.getDeliveryAddress());
         addressValue.setText(address);
