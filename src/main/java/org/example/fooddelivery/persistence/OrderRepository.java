@@ -108,7 +108,7 @@ public class OrderRepository implements OrderStorage {
                     if ("EXPRESS".equalsIgnoreCase(orderType)) {
                         order = new ExpressOrder(orderId, user, restaurant, items, totalPrice, distance, address);
                     } else if ("SCHEDULED".equalsIgnoreCase(orderType) && schedTs != null) {
-                        order = ScheduledOrder.fromStorage(
+                        order = ScheduledOrder.restoreFromDatabase(
                                 orderId, user, restaurant, items, totalPrice, distance, address,
                                 schedTs.toLocalDateTime());
                     } else {
