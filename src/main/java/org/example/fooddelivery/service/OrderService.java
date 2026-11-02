@@ -216,7 +216,7 @@ public class OrderService {
             throw new IllegalStateException("Cannot cancel order: Order is already in '" + order.getOrderStatus() + "' state.");
         }
 
-        Order updated = order.copyForUpdate();
+        Order updated = order.copy();
         updated.setOrderStatus(OrderStatus.CANCELLED);
         orderRepository.saveOrder(updated);
         if (order.getDriver() != null) order.getDriver().setAvailable(true);
@@ -243,7 +243,7 @@ public class OrderService {
             throw new IllegalArgumentException("Invalid state transition from " + currentStatus + " to " + newStatus);
         }
 
-        Order updated = order.copyForUpdate();
+        Order updated =order.copy();
         updated.setOrderStatus(newStatus);
         orderRepository.saveOrder(updated);
         if (newStatus == OrderStatus.CANCELLED && order.getDriver() != null)
@@ -292,7 +292,7 @@ public class OrderService {
                 || Math.abs(distance - order.getDeliveryDistance()) > 0.001)
             throw new IllegalArgumentException("Repricing must use the recorded delivery distance.");
         double finalPrice = calculateFinalPrice(order, distance, strategy);
-        Order updated = order.copyForUpdate();
+        Order updated =order.copy();
         updated.setFinalPrice(finalPrice);
         orderRepository.saveOrder(updated);
         order.setFinalPrice(finalPrice);

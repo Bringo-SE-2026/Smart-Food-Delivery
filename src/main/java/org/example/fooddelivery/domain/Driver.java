@@ -12,23 +12,49 @@ public class Driver {
     }
 
     public Driver(int driverID,String driverName,double distance,double etaMinutes){
+        validateData(driverID, driverName, distance, etaMinutes);
         this.driverID=driverID;
         this.driverName=driverName;
         this.isAvailable=true;
         this.distance=distance;
         this.etaMinutes = etaMinutes;
     }
+    public static void validateData(int driverID, String driverName, double distance, double etaMinutes) {
+        validateId(driverID);
+        validateName(driverName);
+        validateMetric(distance, "Driver distance");
+        validateMetric(etaMinutes, "Driver ETA");
+    }
+
+    private static void validateId(int driverID) {
+        if (driverID <= 0) throw new IllegalArgumentException("Driver ID must be positive.");
+    }
+
+    private static void validateName(String driverName) {
+        if (driverName == null || driverName.isBlank()) {
+            throw new IllegalArgumentException("Driver name must not be blank.");
+        }
+    }
+
+    private static void validateMetric(double value, String field) {
+        if (!Double.isFinite(value) || value < 0) {
+            throw new IllegalArgumentException(field + " must be finite and non-negative.");
+        }
+    }
 
     public int getDriverID() {
         return driverID;
     }
     public void setDriverID(int driverID) {
+        validateId(driverID);
         this.driverID = driverID;
     }
     public void setDriverName(String driverName) {
+        validateName(driverName);
         this.driverName = driverName;
     }
     public void setDistance(double distance) {
+        validateMetric(distance, "Driver distance");
         this.distance = distance;
     }
 
@@ -37,6 +63,7 @@ public class Driver {
     }
 
     public double getEtaMinutes() {
+        validateMetric(etaMinutes, "Driver ETA");
         return etaMinutes;
     }
 

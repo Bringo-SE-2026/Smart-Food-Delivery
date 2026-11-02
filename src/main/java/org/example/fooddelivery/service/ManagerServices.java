@@ -159,7 +159,7 @@ public final class ManagerServices {
             throw new NoSuchElementException("Order not found with ID: " + orderId);
         }
 
-        Order workingCopy = order.copyForUpdate();
+        Order workingCopy = order.copy();
 
         DeliveryService selector = new DeliveryService(driverRepository, strategy);
         selector.assignDriver(workingCopy);

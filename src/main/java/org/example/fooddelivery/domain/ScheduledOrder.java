@@ -3,14 +3,15 @@ package org.example.fooddelivery.domain;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.time.Instant;
+import java.util.Objects;
 
 public class ScheduledOrder extends Order {
     private LocalDateTime scheduledDeliveryTime;
-    private final Clock clock;
+    private transient Clock validationClock = Clock.systemDefaultZone();
 
     public ScheduledOrder() {
         super();
-        this.clock = Clock.systemDefaultZone();
     }
 
     public ScheduledOrder(int orderID, User customer, Restaurant restaurant, List<OrderItem> orderItemList,
@@ -24,23 +25,54 @@ public class ScheduledOrder extends Order {
                           double totalPrice, double deliveryDistance, String deliveryAddress,
                           LocalDateTime scheduledDeliveryTime, Clock clock) {
         super(orderID, customer, restaurant, orderItemList, totalPrice, deliveryDistance, deliveryAddress);
-        this.clock = (clock != null) ? clock : Clock.systemDefaultZone();
-        validateAndSetScheduledTime(scheduledDeliveryTime);
+        Clock effectiveInitClock = (clock != null) ? clock : Clock.systemDefaultZone();
+        LocalDateTime currentTime = LocalDateTime.now(effectiveInitClock);
+        if (scheduledDeliveryTime == null || !scheduledDeliveryTime.isAfter(currentTime)) {
+            throw new IllegalArgumentException("Scheduled delivery time must be in the future.");
+        }
+
+        this.scheduledDeliveryTime = scheduledDeliveryTime;
+        this.validationClock = (clock != null && !Instant.EPOCH.equals(clock.instant()))
+                ? clock
+                : Clock.systemDefaultZone();
     }
 
-    public static ScheduledOrder fromStorage(int orderID, User customer, Restaurant restaurant,
-                                             List<OrderItem> items, double total, double distance, String address, LocalDateTime date) {
-        if (date == null) throw new IllegalArgumentException("Saved schedule cannot be null.");
-        // Historical delivery times are valid when reading existing orders.
-        return new ScheduledOrder(orderID, customer, restaurant, items, total, distance,
-                address, date, Clock.systemDefaultZone(), true);
+    private ScheduledOrder(int orderID, User customer, Restaurant restaurant, List<OrderItem> orderItemList,
+                           double totalPrice, double deliveryDistance, String deliveryAddress,
+                           LocalDateTime restoredDeliveryTime, Driver driver, double finalPrice,
+                           boolean paid, OrderStatus status, LocalDateTime createdAt) {
+        super(orderID, customer, restaurant, orderItemList, totalPrice, deliveryDistance, deliveryAddress,
+                driver, finalPrice, paid, status, createdAt);
+        if (restoredDeliveryTime == null) {
+            throw new IllegalArgumentException("Scheduled delivery time cannot be null.");
+        }
+        this.scheduledDeliveryTime = restoredDeliveryTime;
+        this.validationClock = Clock.systemDefaultZone();
     }
 
-    private ScheduledOrder(int orderID, User customer, Restaurant restaurant, List<OrderItem> items,
-                           double total, double distance, String address, LocalDateTime date, Clock clock, boolean stored) {
-        super(orderID, customer, restaurant, items, total, distance, address);
-        this.clock = clock;
-        this.scheduledDeliveryTime = java.util.Objects.requireNonNull(date);
+    public static ScheduledOrder restoreFromDatabase(
+            int orderID, User customer, Restaurant restaurant, List<OrderItem> orderItemList,
+            double totalPrice, double deliveryDistance, String deliveryAddress,
+            LocalDateTime historicalScheduledTime) {
+        return new ScheduledOrder(orderID, customer, restaurant, orderItemList,
+                totalPrice, deliveryDistance, deliveryAddress, historicalScheduledTime,
+                null, totalPrice, false, OrderStatus.PENDING, null);
+    }
+
+    public static ScheduledOrder restoreFromDatabase(
+            int orderID, User customer, Restaurant restaurant, List<OrderItem> items,
+            double totalPrice, double distance, String address, LocalDateTime historicalScheduledTime,
+            Driver driver, double finalPrice, boolean paid, OrderStatus status) {
+        return restoreFromDatabase(orderID, customer, restaurant, items, totalPrice, distance,
+                address, historicalScheduledTime, driver, finalPrice, paid, status, null);
+    }
+
+    public static ScheduledOrder restoreFromDatabase(
+            int orderID, User customer, Restaurant restaurant, List<OrderItem> items,
+            double totalPrice, double distance, String address, LocalDateTime historicalScheduledTime,
+            Driver driver, double finalPrice, boolean paid, OrderStatus status, LocalDateTime createdAt) {
+        return new ScheduledOrder(orderID, customer, restaurant, items, totalPrice, distance,
+                address, historicalScheduledTime, driver, finalPrice, paid, status, createdAt);
     }
 
     public LocalDateTime getScheduledDeliveryTime() {
@@ -48,17 +80,50 @@ public class ScheduledOrder extends Order {
     }
 
     public void setScheduledDeliveryTime(LocalDateTime scheduledDeliveryTime) {
-        if (getOrderStatus() == OrderStatus.DELIVERED || getOrderStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
-        }
-        validateAndSetScheduledTime(scheduledDeliveryTime);
+        ensureMutable();
+        validateNewScheduledTime(scheduledDeliveryTime);
+        this.scheduledDeliveryTime = scheduledDeliveryTime;
     }
 
-    private void validateAndSetScheduledTime(LocalDateTime scheduledDeliveryTime) {
-        LocalDateTime currentTime = LocalDateTime.now(this.clock);
-        if (scheduledDeliveryTime == null || !scheduledDeliveryTime.isAfter(currentTime)) {
+    private void validateNewScheduledTime(LocalDateTime time) {
+        Clock activeClock = (validationClock != null) ? validationClock : Clock.systemDefaultZone();
+        if (time == null || !time.isAfter(LocalDateTime.now(activeClock))) {
             throw new IllegalArgumentException("Scheduled delivery time must be in the future.");
         }
-        this.scheduledDeliveryTime = scheduledDeliveryTime;
+    }
+
+    @Override
+    public ScheduledOrder copy() {
+        ScheduledOrder copy = restoreFromDatabase(getOrderID(), getCustomer(), getRestaurant(), getOrderItemList(),
+                getTotalPrice(), getDeliveryDistance(), getDeliveryAddress(), scheduledDeliveryTime,
+                getDriver(), getFinalPrice(), isPaid(), getOrderStatus(), getCreatedAt());
+        copy.validationClock = validationClock;
+        return copy;
+    }
+
+    @Override
+    protected final void validateAdditionalStateFrom(Order source) {
+        LocalDateTime proposed = ((ScheduledOrder) source).scheduledDeliveryTime;
+        if (proposed == null) throw new IllegalArgumentException("Scheduled delivery time cannot be null.");
+        if (!Objects.equals(scheduledDeliveryTime, proposed)) validateNewScheduledTime(proposed);
+    }
+
+    @Override
+    protected final void applyAdditionalStateFrom(Order source) {
+        ensureMutable();
+        validateAdditionalStateFrom(source);
+        scheduledDeliveryTime = ((ScheduledOrder) source).scheduledDeliveryTime;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!super.equals(o)) return false;
+        ScheduledOrder that = (ScheduledOrder) o;
+        return Objects.equals(scheduledDeliveryTime, that.scheduledDeliveryTime);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), scheduledDeliveryTime);
     }
 }
