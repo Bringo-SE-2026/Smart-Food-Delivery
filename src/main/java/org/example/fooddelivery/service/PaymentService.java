@@ -24,7 +24,10 @@ public class PaymentService {
         {
             throw new IllegalArgumentException("Insufficient payment amount.");
         }
+        Order updatedCopy = order.copy();
+        updatedCopy.setPaid(true);
+        orderStorage.saveOrder(updatedCopy);
+
         order.setPaid(true);
-        orderStorage.saveOrder(order);
     }
 }
