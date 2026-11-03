@@ -5,12 +5,21 @@ import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.strategy.DriverSelectionStrategy;
 import org.example.fooddelivery.service.strategy.NearestDriverStrategy;
 import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class DeliveryServiceTest {
+    @BeforeEach
+    void resetDrivers() {
+        DriverRepository repo = new DriverRepository();
+        for (Driver d : repo.getAllDrivers()) {
+            d.setAvailable(true);
+        }
+    }
+
     @Test
     void testOrderAlreadyHasDriver()
     {

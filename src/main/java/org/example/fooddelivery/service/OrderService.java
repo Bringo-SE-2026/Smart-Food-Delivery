@@ -220,7 +220,7 @@ public class OrderService {
         updated.setOrderStatus(OrderStatus.CANCELLED);
         orderRepository.saveOrder(updated);
         if (order.getDriver() != null) order.getDriver().setAvailable(true);
-        order.setOrderStatus(OrderStatus.CANCELLED);
+        if (order.getOrderStatus() != OrderStatus.CANCELLED) order.applyStateFrom(updated);
 
         notifyObservers(order);
 
@@ -248,7 +248,7 @@ public class OrderService {
         orderRepository.saveOrder(updated);
         if (newStatus == OrderStatus.CANCELLED && order.getDriver() != null)
             order.getDriver().setAvailable(true);
-        order.setOrderStatus(newStatus);
+        if (order.getOrderStatus() != newStatus) order.applyStateFrom(updated);
 
         notifyObservers(order);
 
@@ -375,5 +375,12 @@ public class OrderService {
             finalPrice += express.getExpressFee();
         }
         return finalPrice;
+    }
+    public static boolean isMeaningfulAddress(String deliveryAddress) {
+        if (deliveryAddress == null) return false;
+        String trimmed = deliveryAddress.trim();
+        if (trimmed.length() < 3) return false;
+        long letterCount = trimmed.codePoints().filter(Character::isLetter).count();
+        return letterCount >= 2;
     }
 }

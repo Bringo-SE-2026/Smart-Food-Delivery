@@ -9,7 +9,7 @@ public class PaymentServiceTest {
     @Test
     void testOrderNotFound()
     {
-        OrderRepository orderRepository=new OrderRepository();
+        OrderRepository orderRepository=new OrderRepository(false);
         PaymentService paymentService=new PaymentService(orderRepository);
 
         assertThrows(NoSuchElementException.class,()->{paymentService.processCashPayment(2,100.0);});
@@ -17,7 +17,7 @@ public class PaymentServiceTest {
     @Test
     void testOrderAlreadyPaid()
     {
-        OrderRepository orderRepository=new OrderRepository();
+        OrderRepository orderRepository=new OrderRepository(false);
         Order order=orderRepository.findById(1);
         order.setPaid(true);
         PaymentService paymentService=new PaymentService(orderRepository);
@@ -27,7 +27,7 @@ public class PaymentServiceTest {
     @Test
     void testNegativePayment()
     {
-        OrderRepository orderRepository=new OrderRepository();
+        OrderRepository orderRepository=new OrderRepository(false);
         PaymentService paymentService=new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class,()->{paymentService.processCashPayment(1,-100.0);});
@@ -35,7 +35,7 @@ public class PaymentServiceTest {
     @Test
     void testInsufficientPayment()
     {
-        OrderRepository orderRepository = new OrderRepository();
+        OrderRepository orderRepository = new OrderRepository(false);
         Order order = orderRepository.findById(1);
         order.setFinalPrice(100.0);
 
@@ -46,7 +46,7 @@ public class PaymentServiceTest {
     @Test
     void testZeroPayment()
     {
-        OrderRepository orderRepository = new OrderRepository();
+        OrderRepository orderRepository = new OrderRepository(false);
         PaymentService paymentService = new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class, () -> {paymentService.processCashPayment(1, 0.0);});
@@ -54,7 +54,7 @@ public class PaymentServiceTest {
     @Test
     void testNaNPayment()
     {
-        OrderRepository orderRepository = new OrderRepository();
+        OrderRepository orderRepository = new OrderRepository(false);
         PaymentService paymentService = new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class, () -> {paymentService.processCashPayment(1, Double.NaN);});
@@ -78,7 +78,7 @@ public class PaymentServiceTest {
     @Test
     void testSuccessfulPayment()
     {
-        OrderRepository orderRepository = new OrderRepository();
+        OrderRepository orderRepository = new OrderRepository(false);
         Order order = orderRepository.findById(1);
         order.setPaid(false);
         order.setFinalPrice(90.0);
