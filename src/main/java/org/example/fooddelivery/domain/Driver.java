@@ -63,7 +63,6 @@ public class Driver {
     }
 
     public double getEtaMinutes() {
-        validateMetric(etaMinutes, "Driver ETA");
         return etaMinutes;
     }
 
@@ -80,6 +79,7 @@ public class Driver {
     }
 
     public void setEtaMinutes(double etaMinutes) {
+        validateMetric(etaMinutes, "Driver ETA");
         this.etaMinutes = etaMinutes;
     }
     public boolean canDeliver(Order order) {

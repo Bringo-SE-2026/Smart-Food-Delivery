@@ -92,6 +92,7 @@ public class DriverRepository {
 
     public void saveDriver(Driver driver) {
         if (driver == null) return;
+        validateDriver(driver);
 
         String sql = "INSERT INTO drivers (driver_id, driver_name, is_available, distance, eta_minutes, " +
                 "driver_type, max_delivery_distance_km, max_order_items, battery_percentage, max_range_km) " +
@@ -157,6 +158,32 @@ public class DriverRepository {
         }
         if (!updated) {
             driverList.add(driver);
+        }
+    }
+    private static void validateDriver(Driver driver) {
+        Driver.validateData(driver.getDriverID(), driver.getDriverName(),
+                driver.getDistance(), driver.getEtaMinutes());
+
+        if (driver instanceof BicycleDriver bd) {
+            validatePositiveLimit(bd.getMaxDeliveryDistanceKm(), "Maximum delivery distance");
+        } else if (driver instanceof MotorcycleDriver md) {
+            validatePositiveLimit(md.getMaxDeliveryDistanceKm(), "Maximum delivery distance");
+        } else if (driver instanceof CarDriver cd) {
+            if (cd.getMaxOrderItems() <= 0) {
+                throw new IllegalArgumentException("Maximum order items must be positive");
+            }
+        } else if (driver instanceof ElectricVehicleDriver ev) {
+            double battery = ev.getBatteryPercentage();
+            if (!Double.isFinite(battery) || battery < 0 || battery > 100) {
+                throw new IllegalArgumentException("Invalid battery percentage");
+            }
+            validatePositiveLimit(ev.getMaxRangeKm(), "Maximum range");
+        }
+    }
+
+    private static void validatePositiveLimit(double value, String field) {
+        if (!Double.isFinite(value) || value <= 0) {
+            throw new IllegalArgumentException(field + " must be positive and finite");
         }
     }
 }

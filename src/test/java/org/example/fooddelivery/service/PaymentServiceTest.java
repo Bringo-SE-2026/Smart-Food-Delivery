@@ -4,6 +4,7 @@ import org.example.fooddelivery.persistence.OrderRepository;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import java.util.NoSuchElementException;
+import static org.mockito.Mockito.*;
 
 public class PaymentServiceTest {
     @Test
@@ -68,12 +69,33 @@ public class PaymentServiceTest {
         order.setFinalPrice(55.0);
 
         org.mockito.Mockito.when(mockStorage.findById(10)).thenReturn(order);
+        doAnswer(call -> {
+            Order saved = call.getArgument(0);
+
+            assertFalse(order.isPaid());
+            assertNotSame(order, saved);
+            assertTrue(saved.isPaid());
+            assertEquals(order.getOrderID(), saved.getOrderID());
+            assertEquals(order.getClass(), saved.getClass());
+            assertEquals(order.getCustomer(), saved.getCustomer());
+            assertEquals(order.getRestaurant(), saved.getRestaurant());
+            assertEquals(order.getOrderItemList(), saved.getOrderItemList());
+            assertEquals(order.getTotalPrice(), saved.getTotalPrice());
+            assertEquals(order.getFinalPrice(), saved.getFinalPrice());
+            assertEquals(order.getDeliveryDistance(), saved.getDeliveryDistance());
+            assertEquals(order.getDeliveryAddress(), saved.getDeliveryAddress());
+            assertEquals(order.getOrderStatus(), saved.getOrderStatus());
+            assertSame(order.getDriver(), saved.getDriver());
+            assertEquals(order.getCreatedAt(), saved.getCreatedAt());
+
+            return null;
+        }).when(mockStorage).saveOrder(any(Order.class));
 
         PaymentService paymentService = new PaymentService(mockStorage);
         paymentService.processCashPayment(10, 60.0);
 
         assertTrue(order.isPaid());
-        org.mockito.Mockito.verify(mockStorage, org.mockito.Mockito.times(1)).saveOrder(order);
+        verify(mockStorage, times(1)).saveOrder(any(Order.class));
     }
     @Test
     void testSuccessfulPayment()

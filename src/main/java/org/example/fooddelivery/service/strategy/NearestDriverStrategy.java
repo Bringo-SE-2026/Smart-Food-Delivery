@@ -6,29 +6,20 @@ import java.util.List;
 
 public class NearestDriverStrategy implements DriverSelectionStrategy{
     @Override
-    public Driver selectDriver(List<Driver> driverList)
-    {
-        if(driverList == null || driverList.isEmpty())
+    public Driver selectDriver(List<Driver> driverList) {
+        if (driverList == null || driverList.isEmpty()) {
             return null;
-        Driver nearestDriver=null;
-        int firstIndex =0;
-        for(int i=0;i< driverList.size();i++)
-        {
-            if(driverList.get(i).isAvailable())
-            {
-                nearestDriver=driverList.get(i);
-                firstIndex =i;
-                break;
-            }
         }
-        if(nearestDriver==null)
-            return null;
-        for(int i = firstIndex; i< driverList.size(); i++)
-        {
-            double distance=driverList.get(i).getDistance();
-            if(driverList.get(i).isAvailable()&&distance<(nearestDriver.getDistance()))
-            {
-                nearestDriver=driverList.get(i);
+
+        Driver nearestDriver = null;
+        for (Driver driver : driverList) {
+            if (driver != null && driver.isAvailable()
+                    && Double.isFinite(driver.getDistance())
+                    && driver.getDistance() >= 0) {
+                if (nearestDriver == null
+                        || driver.getDistance() < nearestDriver.getDistance()) {
+                    nearestDriver = driver;
+                }
             }
         }
         return nearestDriver;
