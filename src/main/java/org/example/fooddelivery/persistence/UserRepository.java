@@ -2,7 +2,6 @@ package org.example.fooddelivery.persistence;
 
 import org.example.fooddelivery.domain.Role;
 import org.example.fooddelivery.domain.User;
-import org.example.fooddelivery.presentation.DatabaseConnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
