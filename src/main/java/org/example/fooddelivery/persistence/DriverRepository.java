@@ -5,7 +5,6 @@ import org.example.fooddelivery.domain.CarDriver;
 import org.example.fooddelivery.domain.Driver;
 import org.example.fooddelivery.domain.ElectricVehicleDriver;
 import org.example.fooddelivery.domain.MotorcycleDriver;
-import org.example.fooddelivery.presentation.DatabaseConnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

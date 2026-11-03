@@ -3,6 +3,7 @@ package org.example.fooddelivery.service;
 import org.example.fooddelivery.domain.MenuItem;
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.persistence.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -12,6 +13,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class RestaurantServiceTest {
+    @BeforeEach
+    void resetRestaurants() {
+        RestaurantRepository repo = new RestaurantRepository();
+        List<Restaurant> list = repo.getAllRestaurants();
+        list.clear();
+
+        Restaurant r1 = new Restaurant(1, "Burger King", true);
+        r1.setCategory("Fast Food");
+        r1.addMenuItem(new MenuItem(1, "Burger", 20.0, true));
+        r1.addMenuItem(new MenuItem(2, "Fries", 10.0, false));
+
+        Restaurant r2 = new Restaurant(2, "Pizza Time", false);
+        r2.setCategory("Pizza");
+        r2.addMenuItem(new MenuItem(3, "Margarita", 30.0, true));
+
+        list.add(r1);
+        list.add(r2);
+    }
+
 
     @Test
     void testGetOpenRestaurants() {

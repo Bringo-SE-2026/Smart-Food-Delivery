@@ -109,6 +109,7 @@ public class OrderServiceTest {
         List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 1));
         Order order = orderService.createOrder(customer, restaurant, items, 5.0, "Nablus");
 
+        order.setOrderStatus(OrderStatus.CONFIRMED);
         order.setOrderStatus(OrderStatus.PREPARING);
 
         Exception exception = assertThrows(IllegalStateException.class, () -> {

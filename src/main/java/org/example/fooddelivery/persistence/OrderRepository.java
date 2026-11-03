@@ -15,7 +15,6 @@ import org.example.fooddelivery.domain.Role;
 import org.example.fooddelivery.domain.ScheduledOrder;
 import org.example.fooddelivery.domain.StandardOrder;
 import org.example.fooddelivery.domain.User;
-import org.example.fooddelivery.presentation.DatabaseConnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -75,7 +74,7 @@ public class OrderRepository implements OrderStorage {
 
         String sql = "SELECT o.order_id, o.order_type, o.scheduled_delivery_time, o.total_price, o.final_price, " +
                 "o.delivery_distance, o.delivery_address, o.order_status, o.is_paid, " +
-                "r.restaurant_id, r.name AS r_name, r.is_open, r.category " +
+                "r.restaurant_id, r.name AS r_name, r.is_open, r.category, r.* " +
                 "FROM orders o " +
                 "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id " +
                 "WHERE LOWER(o.customer_username) = LOWER(?) " +
@@ -88,12 +87,7 @@ public class OrderRepository implements OrderStorage {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     int orderId = rs.getInt("order_id");
-                    Restaurant restaurant = new Restaurant(
-                            rs.getInt("restaurant_id"),
-                            rs.getString("r_name") != null ? rs.getString("r_name") : "Restaurant",
-                            rs.getBoolean("is_open")
-                    );
-                    restaurant.setCategory(rs.getString("category") != null ? rs.getString("category") : "Fast Food");
+                    Restaurant restaurant = extractRestaurantFromRow(rs);
 
                     List<OrderItem> items = loadOrderItems(conn, orderId);
                     User user = new User(username, "", Role.Customer);
@@ -272,7 +266,7 @@ public class OrderRepository implements OrderStorage {
         String sql = "SELECT o.order_id, o.customer_username, o.restaurant_id, o.driver_id, o.order_type, " +
                 "o.total_price, o.final_price, o.delivery_distance, o.delivery_address, " +
                 "o.order_status, o.is_paid, o.scheduled_delivery_time, " +
-                "r.name AS r_name, r.is_open, r.category, " +
+                "r.name AS r_name, r.is_open, r.category, r.*, " +
                 "u.full_name, u.phone, " +
                 "d.driver_name, d.is_available AS d_avail, d.distance AS d_dist, d.eta_minutes AS d_eta, " +
                 "d.driver_type, d.max_delivery_distance_km, d.max_order_items, d.battery_percentage, d.max_range_km " +
@@ -294,12 +288,7 @@ public class OrderRepository implements OrderStorage {
                 user.setFullName(rs.getString("full_name"));
                 user.setPhone(rs.getString("phone"));
 
-                Restaurant restaurant = new Restaurant(
-                        rs.getInt("restaurant_id"),
-                        rs.getString("r_name") != null ? rs.getString("r_name") : "Restaurant",
-                        rs.getBoolean("is_open")
-                );
-                restaurant.setCategory(rs.getString("category") != null ? rs.getString("category") : "Fast Food");
+                Restaurant restaurant = extractRestaurantFromRow(rs);
 
                 List<OrderItem> items = loadOrderItems(conn, orderId);
                 double totalPrice = rs.getDouble("total_price");
@@ -366,5 +355,42 @@ public class OrderRepository implements OrderStorage {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load orders from the database.", e);
         }
+    }
+    public static OrderRepository createIsolated() {
+        return new OrderRepository(false);
+    }
+    private Restaurant extractRestaurantFromRow(ResultSet rs) throws SQLException {
+        Restaurant restaurant = new Restaurant(
+                rs.getInt("restaurant_id"),
+                rs.getString("r_name") != null ? rs.getString("r_name") : "Restaurant",
+                rs.getBoolean("is_open")
+        );
+        restaurant.setCategory(rs.getString("category") != null ? rs.getString("category") : "Fast Food");
+        Double rLat = readOptionalDouble(rs, "r_lat", "latitude");
+        if (rLat != null && Double.isFinite(rLat) && rLat >= -90.0 && rLat <= 90.0) {
+            restaurant.setLatitude(rLat);
+        }
+        Double rLon = readOptionalDouble(rs, "r_lon", "longitude");
+        if (rLon != null && Double.isFinite(rLon) && rLon >= -180.0 && rLon <= 180.0) {
+            restaurant.setLongitude(rLon);
+        }
+        return restaurant;
+    }
+    private static Double readOptionalDouble(ResultSet rs, String primaryCol, String fallbackCol) {
+        try {
+            double val = rs.getDouble(primaryCol);
+            if (!rs.wasNull()) {
+                return val;
+            }
+        } catch (SQLException ignored) {
+        }
+        try {
+            double val = rs.getDouble(fallbackCol);
+            if (!rs.wasNull()) {
+                return val;
+            }
+        } catch (SQLException ignored) {
+        }
+        return null;
     }
 }
