@@ -22,11 +22,13 @@ class DriverCreationTest {
     @BeforeEach
     void setup() {
         DatabaseConnection.resetConnectionState();
+        DriverRepository.resetSharedStorage();
     }
 
     @AfterEach
     void cleanup() {
         DatabaseConnection.resetConnectionState();
+        DriverRepository.resetSharedStorage();
     }
 
     private static DriverDraft draft(String type, String name) {
@@ -92,7 +94,7 @@ class DriverCreationTest {
 
     @Test
     void concurrentDuplicateExplicitInsertionHasOneWinner() throws Exception {
-        var drivers = new DriverRepository(false);
+        var drivers = new DriverRepository();
         var pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
         Callable<Boolean> create = () -> {

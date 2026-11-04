@@ -36,10 +36,14 @@ public class OrderRepository implements OrderStorage {
             .thenComparing(Comparator.comparingInt(Order::getOrderID).reversed());
     private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Order> orderList;
+    private final boolean shared;
+    private static long sharedNextId = 1;
+    private long nextId = 1;
 
     public OrderRepository() { this(true); }
 
     public OrderRepository(boolean useShared) {
+        this.shared = useShared;
         orderList = useShared ? sharedOrders : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
         synchronized (orderList) {
@@ -54,6 +58,55 @@ public class OrderRepository implements OrderStorage {
             Order order = Order.restoreFromDatabase(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus",
                     null, 60.0, false, OrderStatus.PENDING);
             orderList.add(order);
+        }
+    }
+    boolean shouldUseDatabase() {
+        return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
+    }
+
+    public int allocateOrderId() {
+        if (shouldUseDatabase()) {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement next = conn.prepareStatement(
+                         "SELECT nextval(pg_get_serial_sequence('orders', 'order_id'))");
+                 PreparedStatement exists = conn.prepareStatement(
+                         "SELECT 1 FROM orders WHERE order_id = ?")) {
+                while (true) {
+                    long id;
+                    try (ResultSet rs = next.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("Order sequence returned no ID");
+                        id = rs.getLong(1);
+                    }
+
+                    if (id <= 0 || id > Integer.MAX_VALUE) {
+                        throw new IllegalStateException("Positive int order IDs exhausted");
+                    }
+
+                    exists.setInt(1, (int) id);
+                    try (ResultSet rs = exists.executeQuery()) {
+                        if (!rs.next()) return (int) id;
+                    }
+                }
+            } catch (SQLException ex) {
+                throw new IllegalStateException(
+                        "Failed to allocate order ID (sequence may be exhausted)", ex);
+            }
+        }
+
+        synchronized (orderList) {
+            long candidate = shared ? sharedNextId : nextId;
+            for (Order order : orderList) {
+                candidate = Math.max(candidate, (long) order.getOrderID() + 1);
+            }
+
+            if (candidate > Integer.MAX_VALUE) {
+                throw new IllegalStateException("Positive int order IDs exhausted");
+            }
+
+            if (shared) sharedNextId = candidate + 1;
+            else nextId = candidate + 1;
+
+            return (int) candidate;
         }
     }
 
@@ -142,32 +195,24 @@ public class OrderRepository implements OrderStorage {
     private Driver extractDriverFromRow(ResultSet rs) throws SQLException {
         int driverId = rs.getInt("driver_id");
         if (!rs.wasNull() && driverId > 0) {
-            String dName = rs.getString("driver_name") != null ? rs.getString("driver_name") : ("Driver #" + driverId);
+            String dName = rs.getString("driver_name") != null
+                    ? rs.getString("driver_name") : ("Driver #" + driverId);
             boolean dAvail = rs.getBoolean("d_avail");
             double dDist = rs.getDouble("d_dist");
+            if (rs.wasNull()) throw new SQLException("Driver distance must not be null");
             double dEta = rs.getDouble("d_eta");
+            if (rs.wasNull()) throw new SQLException("Driver ETA must not be null");
             String dType = rs.getString("driver_type");
-            Driver driver;
-            if ("BICYCLE".equalsIgnoreCase(dType)) {
-                double maxD = rs.getDouble("max_delivery_distance_km");
-                driver = new BicycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 5.0 : maxD);
-            } else if ("MOTORCYCLE".equalsIgnoreCase(dType)) {
-                double maxD = rs.getDouble("max_delivery_distance_km");
-                driver = new MotorcycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 15.0 : maxD);
-            } else if ("CAR".equalsIgnoreCase(dType)) {
-                int maxI = rs.getInt("max_order_items");
-                driver = new CarDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxI <= 0 ? 20 : maxI);
-            } else if ("EV".equalsIgnoreCase(dType) || "ELECTRIC".equalsIgnoreCase(dType)) {
-                double bat = rs.getDouble("battery_percentage");
-                if (rs.wasNull() || bat < 0 || bat > 100) bat = 80.0;
-                double rng = rs.getDouble("max_range_km");
-                if (rs.wasNull() || rng <= 0) rng = 100.0;
-                driver = new ElectricVehicleDriver(driverId, dName, dDist, dEta, bat, rng);
-            } else {
-                driver = new Driver(driverId, dName, dDist, dEta);
-            }
-            driver.setAvailable(dAvail);
-            return driver;
+            double maxDVal = rs.getDouble("max_delivery_distance_km");
+            Double maxD = rs.wasNull() ? null : maxDVal;
+            int maxIVal = rs.getInt("max_order_items");
+            Integer maxI = rs.wasNull() ? null : maxIVal;
+            double batVal = rs.getDouble("battery_percentage");
+            Double bat = rs.wasNull() ? null : batVal;
+            double rngVal = rs.getDouble("max_range_km");
+            Double rng = rs.wasNull() ? null : rngVal;
+            return DriverRepository.mapRowToDriver(
+                    driverId, dName, dAvail, dDist, dEta, dType, maxD, maxI, bat, rng);
         }
         return null;
     }

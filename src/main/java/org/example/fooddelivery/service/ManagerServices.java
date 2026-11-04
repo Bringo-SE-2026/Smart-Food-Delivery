@@ -229,7 +229,7 @@ public final class ManagerServices {
 
     public Driver saveDriver(User manager, Driver driver) {
         requireManager(manager);
-        driverRepository.saveDriver(driver);
+        driverRepository.saveDriverManually(driver, orderRepository);
         return driver;
     }
 }
