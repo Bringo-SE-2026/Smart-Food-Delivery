@@ -74,50 +74,89 @@ public class DriverRepository {
     }
 
     public void syncFromDatabase() {
-        if (!DatabaseConnection.isConfigured()) return;
+        if (!shouldUseDatabase()) {
+            return;
+        }
+
         String sql = "SELECT driver_id, driver_name, is_available, distance, eta_minutes, driver_type, " +
                 "max_delivery_distance_km, max_order_items, battery_percentage, max_range_km " +
                 "FROM drivers ORDER BY driver_id";
-        List<Driver> loaded = new ArrayList<>();
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                int id = rs.getInt("driver_id");
-                String name = rs.getString("driver_name");
-                boolean available = rs.getBoolean("is_available");
-                double distance = rs.getDouble("distance");
-                double eta = rs.getDouble("eta_minutes");
-                String type = rs.getString("driver_type");
-                Driver d;
-                if ("BICYCLE".equalsIgnoreCase(type)) {
-                    double maxDist = rs.getDouble("max_delivery_distance_km");
-                    d = new BicycleDriver(id, name, distance, eta, rs.wasNull() || maxDist <= 0 ? 5.0 : maxDist);
-                } else if ("MOTORCYCLE".equalsIgnoreCase(type)) {
-                    double maxDist = rs.getDouble("max_delivery_distance_km");
-                    d = new MotorcycleDriver(id, name, distance, eta, rs.wasNull() || maxDist <= 0 ? 15.0 : maxDist);
-                } else if ("CAR".equalsIgnoreCase(type)) {
-                    int maxItems = rs.getInt("max_order_items");
-                    d = new CarDriver(id, name, distance, eta, rs.wasNull() || maxItems <= 0 ? 20 : maxItems);
-                } else if ("EV".equalsIgnoreCase(type) || "ELECTRIC".equalsIgnoreCase(type)) {
-                    double battery = rs.getDouble("battery_percentage");
-                    if (rs.wasNull() || battery < 0 || battery > 100) battery = 0.0;
-                    double range = rs.getDouble("max_range_km");
-                    if (rs.wasNull() || range <= 0) range = 100.0;
-                    d = new ElectricVehicleDriver(id, name, distance, eta, battery, range);
-                } else {
-                    d = new Driver(id, name, distance, eta);
+
+        synchronized (DriverRepository.class) {
+            List<Driver> loaded = new ArrayList<>();
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement stmt = conn.prepareStatement(sql);
+                 ResultSet rs = stmt != null ? stmt.executeQuery() : null) {
+                if (rs == null) {
+                    return;
                 }
-                d.setAvailable(available);
-                loaded.add(d);
+
+                while (rs.next()) {
+                    int id = rs.getInt("driver_id");
+                    String name = rs.getString("driver_name");
+                    boolean available = rs.getBoolean("is_available");
+
+                    double distance = rs.getDouble("distance");
+                    if (rs.wasNull()) throw new SQLException("Driver distance must not be null");
+
+                    double eta = rs.getDouble("eta_minutes");
+                    if (rs.wasNull()) throw new SQLException("Driver ETA must not be null");
+
+                    String type = rs.getString("driver_type");
+
+                    double maxDistVal = rs.getDouble("max_delivery_distance_km");
+                    Double maxDist = rs.wasNull() ? null : maxDistVal;
+
+                    int maxItemsVal = rs.getInt("max_order_items");
+                    Integer maxItems = rs.wasNull() ? null : maxItemsVal;
+
+                    double batVal = rs.getDouble("battery_percentage");
+                    Double bat = rs.wasNull() ? null : batVal;
+
+                    double rngVal = rs.getDouble("max_range_km");
+                    Double rng = rs.wasNull() ? null : rngVal;
+
+                    loaded.add(mapRowToDriver(
+                            id, name, available, distance, eta, type, maxDist, maxItems, bat, rng));
+                }
+
+                synchronized (driverList) {
+                    driverList.clear();
+                    driverList.addAll(loaded);
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException(
+                        "Failed to sync drivers from database: " + e.getMessage(), e);
             }
-            driverList.clear();
-            driverList.addAll(loaded);
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not load drivers.", e);
         }
     }
 
+    public static Driver mapRowToDriver(int id, String name, boolean available, double distance,
+                                        double eta, String type, Double maxDist, Integer maxItems,
+                                        Double battery, Double range) {
+        Driver d;
+        if ("BICYCLE".equalsIgnoreCase(type)) {
+            d = new BicycleDriver(
+                    id, name, distance, eta, maxDist == null || maxDist <= 0 ? 5.0 : maxDist);
+        } else if ("MOTORCYCLE".equalsIgnoreCase(type)) {
+            d = new MotorcycleDriver(
+                    id, name, distance, eta, maxDist == null || maxDist <= 0 ? 15.0 : maxDist);
+        } else if ("CAR".equalsIgnoreCase(type)) {
+            d = new CarDriver(
+                    id, name, distance, eta, maxItems == null || maxItems <= 0 ? 20 : maxItems);
+        } else if ("EV".equalsIgnoreCase(type) || "ELECTRIC".equalsIgnoreCase(type)) {
+            double bat = (battery == null || !Double.isFinite(battery)
+                    || battery < 0 || battery > 100) ? 0.0 : battery;
+            double rng = (range == null || !Double.isFinite(range)
+                    || range <= 0) ? 100.0 : range;
+            d = new ElectricVehicleDriver(id, name, distance, eta, bat, rng);
+        } else {
+            d = new Driver(id, name, distance, eta);
+        }
+
+        d.setAvailable(available);
+        return d;
+    }
     public Driver findById(int driverId) {
         for (Driver d : driverList) {
             if (d.getDriverID() == driverId) {
