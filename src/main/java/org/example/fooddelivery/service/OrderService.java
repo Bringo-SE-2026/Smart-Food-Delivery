@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.UUID;
 
 public class OrderService {
     private final OrderStorage orderRepository;
@@ -65,7 +64,7 @@ public class OrderService {
         double subtotal = validateAndCalculateSubtotal(
                 customer, restaurant, items, deliveryDistance, deliveryAddress);
         Order newOrder = new StandardOrder(
-                Math.abs(UUID.randomUUID().hashCode()),
+                orderRepository.allocateOrderId(),
                 customer,
                 restaurant,
                 items,
@@ -74,7 +73,7 @@ public class OrderService {
                 deliveryAddress
         );
         newOrder.setFinalPrice(calculateFinalPrice(newOrder, deliveryDistance, strategy));
-        orderRepository.saveOrder(newOrder);
+        orderRepository.insertOrder(newOrder);
         notifyObservers(newOrder);
         return newOrder;
     }
@@ -286,7 +285,7 @@ public class OrderService {
         double subtotal = validateAndCalculateSubtotal(
                 customer, restaurant, items, deliveryDistance, deliveryAddress);
         ExpressOrder express = new ExpressOrder(
-                Math.abs(UUID.randomUUID().hashCode()),
+                orderRepository.allocateOrderId(),
                 customer,
                 restaurant,
                 items,
@@ -295,7 +294,7 @@ public class OrderService {
                 deliveryAddress
         );
         express.setFinalPrice(calculateFinalPrice(express, deliveryDistance, effectiveStrategy));
-        orderRepository.saveOrder(express);
+        orderRepository.insertOrder(express);
         notifyObservers(express);
         return express;
     }
@@ -322,7 +321,7 @@ public class OrderService {
         double subtotal = validateAndCalculateSubtotal(
                 customer, restaurant, items, deliveryDistance, deliveryAddress);
         ScheduledOrder scheduled = new ScheduledOrder(
-                Math.abs(UUID.randomUUID().hashCode()),
+                orderRepository.allocateOrderId(),
                 customer,
                 restaurant,
                 items,
@@ -332,7 +331,7 @@ public class OrderService {
                 scheduledDeliveryTime
         );
         scheduled.setFinalPrice(calculateFinalPrice(scheduled, deliveryDistance, effectiveStrategy));
-        orderRepository.saveOrder(scheduled);
+        orderRepository.insertOrder(scheduled);
         notifyObservers(scheduled);
         return scheduled;
     }

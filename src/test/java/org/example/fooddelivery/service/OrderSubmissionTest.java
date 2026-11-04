@@ -18,7 +18,9 @@ class OrderSubmissionTest {
         AtomicInteger writes = new AtomicInteger();
         AtomicInteger notifications = new AtomicInteger();
         OrderStorage storage = new OrderStorage() {
-            public void saveOrder(Order order) {
+            public int allocateOrderId() { return 100; }
+            public void saveOrder(Order order) { fail("Creation must use strict insertion"); }
+            public void insertOrder(Order order) {
                 writes.incrementAndGet();
                 assertEquals(40, order.getTotalPrice(), 0.001);
                 assertEquals(45.25, order.getFinalPrice(), 0.001);
@@ -39,7 +41,9 @@ class OrderSubmissionTest {
     void saveFailurePropagatesWithoutSuccessNotification() {
         AtomicInteger notifications = new AtomicInteger();
         OrderService service = new OrderService(new OrderStorage() {
-            public void saveOrder(Order order) { throw new IllegalStateException("Storage unavailable"); }
+            public int allocateOrderId() { return 100; }
+            public void saveOrder(Order order) { fail("Creation must use strict insertion"); }
+            public void insertOrder(Order order) { throw new IllegalStateException("Storage unavailable"); }
             public Order findById(int id) { return null; }
         });
         service.addObserver(order -> notifications.incrementAndGet());
@@ -51,7 +55,9 @@ class OrderSubmissionTest {
     void pricingFailureDoesNotSave() {
         AtomicInteger writes = new AtomicInteger();
         OrderService service = new OrderService(new OrderStorage() {
-            public void saveOrder(Order order) { writes.incrementAndGet(); }
+            public int allocateOrderId() { return 100; }
+            public void saveOrder(Order order) { fail("Creation must use strict insertion"); }
+            public void insertOrder(Order order) { writes.incrementAndGet(); }
             public Order findById(int id) { return null; }
         });
         assertThrows(IllegalStateException.class, () -> service.createOrder(

@@ -210,10 +210,15 @@ public final class ManagerServices {
         return saveRestaurant(manager, updated);
     }
 
+    public Restaurant createMenuItem(User manager, int restaurantId, MenuItem item) {
+        requireManager(manager);
+        restaurantRepository.createMenuItem(restaurantId, item);
+        return restaurantRepository.findById(restaurantId);
+    }
+
     public Restaurant saveMenuItem(User manager, int restaurantId, MenuItem item) {
         requireManager(manager);
         restaurantRepository.saveMenuItem(restaurantId, item);
-        restaurantRepository.syncFromDatabase();
         return restaurantRepository.findById(restaurantId);
     }
 
