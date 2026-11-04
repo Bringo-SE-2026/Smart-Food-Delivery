@@ -2,37 +2,66 @@ package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 public final class ShoppingCart {
+    private static final double MAX_MONEY_AMOUNT = 1_000_000_000.0;
+
     public static double roundMoney(double value) {
-        if (!Double.isFinite(value)) throw new IllegalArgumentException("Invalid money amount");
+        if (!Double.isFinite(value) || Math.abs(value) > MAX_MONEY_AMOUNT) {
+            throw new IllegalArgumentException("Invalid or overflowing money amount");
+        }
         return Math.round(value * 100.0) / 100.0;
     }
 
-    public record Line(int itemId, String name, double unitPrice, int quantity, MenuItem menuItemRef) {
-        public Line(int itemId, String name, double unitPrice, int quantity) {
-            this(itemId, name, unitPrice, quantity, null);
-        }
-
+    public record Line(int itemId, String name, double unitPrice, int quantity) {
         public double total() {
             return roundMoney(unitPrice * quantity);
         }
     }
 
-    public record Snapshot(Restaurant restaurant, List<OrderItem> items) {
+    public record Snapshot(Restaurant restaurant, List<OrderItem> items, String submissionId) {
+        public Snapshot(Restaurant restaurant, List<OrderItem> items) {
+            this(restaurant, items, UUID.randomUUID().toString());
+        }
+
         public Snapshot {
             items = List.copyOf(items);
+            if (submissionId == null || submissionId.isBlank()) {
+                submissionId = UUID.randomUUID().toString();
+            } else {
+                submissionId = submissionId.trim();
+            }
         }
     }
 
     private Restaurant restaurant;
     private final Map<Integer, Line> lines = new LinkedHashMap<>();
+    private long mutationVersion = 0;
+    private String currentSubmissionId;
+    private String lastCheckoutContextKey;
+    private Snapshot activeCheckoutSnapshot;
 
-    public void add(Restaurant source, MenuItem item, int quantity) {
+    private void onCartMutated() {
+        mutationVersion++;
+        invalidateCheckoutSubmission();
+    }
+
+    public synchronized void invalidateCheckoutSubmission() {
+        currentSubmissionId = null;
+        lastCheckoutContextKey = null;
+        activeCheckoutSnapshot = null;
+    }
+
+    public synchronized String currentSubmissionId() {
+        return currentSubmissionId;
+    }
+
+    public synchronized void add(Restaurant source, MenuItem item, int quantity) {
         if (source == null || !source.isOpen() || item == null || !item.isAvailable())
             throw new IllegalArgumentException("This item is not available.");
-        if (quantity <= 0 || !Double.isFinite(item.getPrice()) || item.getPrice() < 0)
+        if (quantity <= 0 || !Double.isFinite(item.getPrice()) || item.getPrice() <= 0)
             throw new IllegalArgumentException("Invalid price or quantity.");
         if (source.getMenu() == null
                 || source.getMenu().stream().noneMatch(m -> m.getId() == item.getId()))
@@ -49,77 +78,101 @@ public final class ShoppingCart {
         int count = Math.addExact(before == null ? 0 : before.quantity(), quantity);
         Math.addExact(totalQuantity(), quantity);
         roundMoney(item.getPrice() * count);
-        lines.put(item.getId(), new Line(item.getId(), item.getName(), item.getPrice(), count, item));
+        lines.put(item.getId(), new Line(item.getId(), item.getName(), item.getPrice(), count));
         restaurant = source;
+        onCartMutated();
     }
 
-    public void setQuantity(int id, int quantity) {
+    public synchronized void setQuantity(int id, int quantity) {
         Line line = Objects.requireNonNull(lines.get(id), "Cart item not found");
         if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive.");
         Math.addExact(totalQuantity() - line.quantity(), quantity);
         roundMoney(line.unitPrice() * quantity);
-        lines.put(id, new Line(id, line.name(), line.unitPrice(), quantity, line.menuItemRef()));
+        lines.put(id, new Line(id, line.name(), line.unitPrice(), quantity));
+        onCartMutated();
     }
 
-    public void remove(int id) {
+    public synchronized void remove(int id) {
         lines.remove(id);
         if (lines.isEmpty()) restaurant = null;
+        onCartMutated();
     }
 
-    public void clear() {
+    public synchronized void clear() {
         lines.clear();
         restaurant = null;
+        onCartMutated();
     }
 
-    public boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return lines.isEmpty();
     }
 
-    public Restaurant restaurant() {
+    public synchronized Restaurant restaurant() {
         return restaurant;
     }
 
-    public List<Line> lines() {
+    public synchronized List<Line> lines() {
         return List.copyOf(lines.values());
     }
 
-    public int totalQuantity() {
+    public synchronized int totalQuantity() {
         return lines.values().stream().mapToInt(Line::quantity).reduce(0, Math::addExact);
     }
 
-    public double subtotal() {
-        return roundMoney(
-                lines.values().stream().mapToDouble(l -> l.unitPrice() * l.quantity()).sum());
+    public synchronized double subtotal() {
+        double sum = 0.0;
+        for (Line l : lines.values()) {
+            sum += l.total();
+            roundMoney(sum);
+        }
+        return roundMoney(sum);
     }
 
-    public Snapshot snapshot() {
+    public synchronized Snapshot checkoutSnapshot(String deliveryAddress) {
+        return checkoutSnapshot(deliveryAddress, "Standard", null);
+    }
+
+    public synchronized Snapshot checkoutSnapshot(
+            String deliveryAddress, String orderType, LocalDateTime scheduledTime) {
         if (isEmpty()) throw new IllegalStateException("Your cart is empty.");
-        Restaurant copy =
-                new Restaurant(
-                        restaurant.getId(),
-                        restaurant.getName(),
-                        restaurant.isOpen(),
-                        restaurant.getLatitude(),
-                        restaurant.getLongitude());
-        copy.setCategory(restaurant.getCategory());
+        String cleanAddress = deliveryAddress == null ? "" : deliveryAddress.trim();
+        String cleanType = (orderType == null || orderType.isBlank())
+                ? "STANDARD"
+                : orderType.trim().toUpperCase(Locale.ROOT);
+        String schedKey = "SCHEDULED".equals(cleanType) && scheduledTime != null
+                ? scheduledTime.toString()
+                : "";
+        String contextKey = mutationVersion + "|" + cleanAddress + "|" + cleanType + "|" + schedKey;
+        if (activeCheckoutSnapshot == null
+                || currentSubmissionId == null
+                || !contextKey.equals(lastCheckoutContextKey)) {
+            currentSubmissionId = UUID.randomUUID().toString();
+            lastCheckoutContextKey = contextKey;
+            activeCheckoutSnapshot = snapshot(currentSubmissionId);
+        }
+        return activeCheckoutSnapshot;
+    }
+
+    public synchronized Snapshot snapshot() {
+        return snapshot(UUID.randomUUID().toString());
+    }
+
+    public synchronized Snapshot snapshot(String submissionId) {
+        if (isEmpty()) throw new IllegalStateException("Your cart is empty.");
+        Restaurant copy = new Restaurant(
+                restaurant.getId(),
+                restaurant.getName(),
+                restaurant.isOpen(),
+                restaurant.getCategory(),
+                restaurant.getLatitude(),
+                restaurant.getLongitude());
         List<OrderItem> items = new ArrayList<>();
         for (Line l : lines.values()) {
-            MenuItem liveItem = null;
-            if (restaurant.getMenu() != null) {
-                for (MenuItem m : restaurant.getMenu()) {
-                    if (m != null && m.getId() == l.itemId()) {
-                        liveItem = m;
-                        break;
-                    }
-                }
-            }
-            boolean currentlyAvailable = liveItem != null && liveItem.isAvailable();
-            double currentPrice = liveItem != null ? liveItem.getPrice() : l.unitPrice();
-            String currentName = liveItem != null ? liveItem.getName() : l.name();
-            MenuItem item = new MenuItem(l.itemId(), currentName, currentPrice, currentlyAvailable);
+            MenuItem item = new MenuItem(l.itemId(), l.name(), l.unitPrice(), true);
             copy.addMenuItem(item);
             items.add(new OrderItem(item, l.quantity()));
         }
-        return new Snapshot(copy, items);
+        return new Snapshot(copy, items, submissionId);
     }
 }
