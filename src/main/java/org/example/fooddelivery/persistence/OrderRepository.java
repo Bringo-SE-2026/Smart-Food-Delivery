@@ -64,6 +64,7 @@ public class OrderRepository implements OrderStorage {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
     }
 
+    @Override
     public int allocateOrderId() {
         if (shouldUseDatabase()) {
             try (Connection conn = DatabaseConnection.getConnection();
@@ -239,27 +240,50 @@ public class OrderRepository implements OrderStorage {
     }
 
     @Override
+    public void insertOrder(Order order) {
+        if (order == null || order.getOrderID() <= 0) {
+            throw new IllegalArgumentException("New order ID must be positive.");
+        }
+        synchronized (orderList) {
+            if (findById(order.getOrderID()) != null) {
+                throw new IllegalStateException("Duplicate new order ID: " + order.getOrderID());
+            }
+            if (shouldUseDatabase()) saveOrderToDatabase(order, true);
+            orderList.add(order);
+        }
+    }
+
+    public static void resetSharedStorage() {
+        synchronized (sharedOrders) {
+            sharedOrders.clear();
+            sharedNextId = 1;
+        }
+    }
+
+    @Override
     public void saveOrder(Order order) {
         if (order == null) return;
 
-        if (DatabaseConnection.isConfigured()) saveOrderToDatabase(order);
+        if (DatabaseConnection.isConfigured()) saveOrderToDatabase(order, false);
 
-        for (Order existing : orderList) {
-            if (existing.getOrderID() == order.getOrderID()) {
-                if (existing != order && existing.getOrderStatus() != OrderStatus.CANCELLED
-                        && existing.getOrderStatus() != OrderStatus.DELIVERED) {
-                    existing.setDriver(order.getDriver());
-                    existing.setFinalPrice(order.getFinalPrice());
-                    existing.setPaid(order.isPaid());
-                    existing.setOrderStatus(order.getOrderStatus());
+        synchronized (orderList) {
+            for (Order existing : orderList) {
+                if (existing.getOrderID() == order.getOrderID()) {
+                    if (existing != order && existing.getOrderStatus() != OrderStatus.CANCELLED
+                            && existing.getOrderStatus() != OrderStatus.DELIVERED) {
+                        existing.setDriver(order.getDriver());
+                        existing.setFinalPrice(order.getFinalPrice());
+                        existing.setPaid(order.isPaid());
+                        existing.setOrderStatus(order.getOrderStatus());
+                    }
+                    return;
                 }
-                return;
             }
+            orderList.add(order);
         }
-        orderList.add(order);
     }
 
-    private void saveOrderToDatabase(Order order) {
+    private void saveOrderToDatabase(Order order, boolean insertOnly) {
         String orderType = "STANDARD";
         Timestamp scheduledTime = null;
         if (order instanceof ExpressOrder) {
@@ -272,11 +296,11 @@ public class OrderRepository implements OrderStorage {
         String upsertOrderSql = "INSERT INTO orders (order_id, customer_username, restaurant_id, driver_id, order_type, " +
                 "total_price, final_price, delivery_distance, delivery_address, order_status, is_paid, scheduled_delivery_time, created_at) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-                "ON CONFLICT (order_id) DO UPDATE SET " +
+                (insertOnly ? "" : "ON CONFLICT (order_id) DO UPDATE SET " +
                 "order_type = EXCLUDED.order_type, " +
                 "scheduled_delivery_time = EXCLUDED.scheduled_delivery_time, " +
                 "driver_id = EXCLUDED.driver_id, final_price = EXCLUDED.final_price, " +
-                "order_status = EXCLUDED.order_status, is_paid = EXCLUDED.is_paid";
+                "order_status = EXCLUDED.order_status, is_paid = EXCLUDED.is_paid");
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
@@ -309,13 +333,16 @@ public class OrderRepository implements OrderStorage {
                     }
                     if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
                     else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
-                    stmt.executeUpdate();
+                    int written = stmt.executeUpdate();
+                    if (insertOnly && written != 1) throw new SQLException("Order insertion did not create one row.");
                 }
 
                 if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
-                    try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
-                        delStmt.setInt(1, order.getOrderID());
-                        delStmt.executeUpdate();
+                    if (!insertOnly) {
+                        try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
+                            delStmt.setInt(1, order.getOrderID());
+                            delStmt.executeUpdate();
+                        }
                     }
 
                     String insertItemSql = "INSERT INTO order_items (order_id, item_id, item_name, item_price, quantity) VALUES (?, ?, ?, ?, ?)";
@@ -334,8 +361,8 @@ public class OrderRepository implements OrderStorage {
                     }
                 }
                 conn.commit();
-            } catch (SQLException txEx) {
-                conn.rollback();
+            } catch (SQLException | RuntimeException txEx) {
+                try { conn.rollback(); } catch (SQLException rollback) { txEx.addSuppressed(rollback); }
                 throw txEx;
             } finally {
                 conn.setAutoCommit(true);
