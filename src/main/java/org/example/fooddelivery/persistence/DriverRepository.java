@@ -259,9 +259,6 @@ public class DriverRepository {
             }
         }
     }
-    private int executeDriverInsert(Connection conn, Driver driver) throws SQLException {
-        return executeDriverWrite(conn, driver, false, WriteMode.INSERT);
-    }
 
     int executeDriverUpsertOnConnection(Connection conn, Driver driver,
                                         boolean requireCurrentlyAvailable) throws SQLException {
@@ -364,7 +361,7 @@ public class DriverRepository {
 
                             if (generated) driver.setDriverID(allocateDatabaseId(conn));
 
-                            if (executeDriverInsert(conn, driver) != 1) {
+                            if (executeDriverWrite(conn, driver, false, WriteMode.INSERT) != 1) {
                                 throw new SQLException("Driver creation did not insert exactly one row");
                             }
 
@@ -484,5 +481,18 @@ public class DriverRepository {
             throw new IllegalStateException(
                     "Failed to save driver to database: " + ex.getMessage(), ex);
         }
+    }
+    public static synchronized void resetSharedStorage() {
+        synchronized (sharedDrivers) {
+            sharedDrivers.clear();
+            seedDefaultDrivers(sharedDrivers);
+        }
+    }
+
+    private static void seedDefaultDrivers(List<Driver> target) {
+        target.add(new BicycleDriver(1, "Adam", 4.0, 10.0, 5.0));
+        target.add(new MotorcycleDriver(2, "Laith", 6.0, 9.0, 15.0));
+        target.add(new CarDriver(3, "Qais", 7.0, 11.0, 20));
+        target.add(new ElectricVehicleDriver(4, "Omar", 8.0, 12.0, 80.0, 100.0));
     }
 }

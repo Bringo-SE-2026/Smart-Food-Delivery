@@ -195,32 +195,24 @@ public class OrderRepository implements OrderStorage {
     private Driver extractDriverFromRow(ResultSet rs) throws SQLException {
         int driverId = rs.getInt("driver_id");
         if (!rs.wasNull() && driverId > 0) {
-            String dName = rs.getString("driver_name") != null ? rs.getString("driver_name") : ("Driver #" + driverId);
+            String dName = rs.getString("driver_name") != null
+                    ? rs.getString("driver_name") : ("Driver #" + driverId);
             boolean dAvail = rs.getBoolean("d_avail");
             double dDist = rs.getDouble("d_dist");
+            if (rs.wasNull()) throw new SQLException("Driver distance must not be null");
             double dEta = rs.getDouble("d_eta");
+            if (rs.wasNull()) throw new SQLException("Driver ETA must not be null");
             String dType = rs.getString("driver_type");
-            Driver driver;
-            if ("BICYCLE".equalsIgnoreCase(dType)) {
-                double maxD = rs.getDouble("max_delivery_distance_km");
-                driver = new BicycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 5.0 : maxD);
-            } else if ("MOTORCYCLE".equalsIgnoreCase(dType)) {
-                double maxD = rs.getDouble("max_delivery_distance_km");
-                driver = new MotorcycleDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxD <= 0 ? 15.0 : maxD);
-            } else if ("CAR".equalsIgnoreCase(dType)) {
-                int maxI = rs.getInt("max_order_items");
-                driver = new CarDriver(driverId, dName, dDist, dEta, rs.wasNull() || maxI <= 0 ? 20 : maxI);
-            } else if ("EV".equalsIgnoreCase(dType) || "ELECTRIC".equalsIgnoreCase(dType)) {
-                double bat = rs.getDouble("battery_percentage");
-                if (rs.wasNull() || bat < 0 || bat > 100) bat = 80.0;
-                double rng = rs.getDouble("max_range_km");
-                if (rs.wasNull() || rng <= 0) rng = 100.0;
-                driver = new ElectricVehicleDriver(driverId, dName, dDist, dEta, bat, rng);
-            } else {
-                driver = new Driver(driverId, dName, dDist, dEta);
-            }
-            driver.setAvailable(dAvail);
-            return driver;
+            double maxDVal = rs.getDouble("max_delivery_distance_km");
+            Double maxD = rs.wasNull() ? null : maxDVal;
+            int maxIVal = rs.getInt("max_order_items");
+            Integer maxI = rs.wasNull() ? null : maxIVal;
+            double batVal = rs.getDouble("battery_percentage");
+            Double bat = rs.wasNull() ? null : batVal;
+            double rngVal = rs.getDouble("max_range_km");
+            Double rng = rs.wasNull() ? null : rngVal;
+            return DriverRepository.mapRowToDriver(
+                    driverId, dName, dAvail, dDist, dEta, dType, maxD, maxI, bat, rng);
         }
         return null;
     }
