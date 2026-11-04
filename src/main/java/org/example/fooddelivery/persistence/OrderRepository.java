@@ -24,12 +24,16 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class OrderRepository implements OrderStorage {
     private static final Logger LOGGER = Logger.getLogger(OrderRepository.class.getName());
+    private static final Comparator<Order> NEWEST_FIRST = Comparator
+            .comparing(Order::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(Comparator.comparingInt(Order::getOrderID).reversed());
     private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Order> orderList;
 
@@ -47,18 +51,22 @@ public class OrderRepository implements OrderStorage {
             User customer = new User("Nbogh", "124124.g", Role.Customer);
             Restaurant restaurant = new Restaurant(1, "Burger King", true, 32.2211, 35.2544);
             restaurant.addMenuItem(menuItem);
-            Order order = new Order(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus");
+            Order order = Order.restoreFromDatabase(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus",
+                    null, 60.0, false, OrderStatus.PENDING);
             orderList.add(order);
         }
     }
 
     public List<Order> getAllOrders() {
-        return new ArrayList<>(orderList);
+        List<Order> result = new ArrayList<>(orderList);
+        result.sort(NEWEST_FIRST);
+        return result;
     }
 
     public List<Order> findOrdersByCustomer(String username) {
         List<Order> customerOrders = new ArrayList<>();
         if (username == null || username.isBlank()) {
+            customerOrders.sort(NEWEST_FIRST);
             return customerOrders;
         }
 
@@ -67,6 +75,7 @@ public class OrderRepository implements OrderStorage {
                 if (o.getCustomer() != null && username.equalsIgnoreCase(o.getCustomer().getUsername()))
                     customerOrders.add(o);
             }
+            customerOrders.sort(NEWEST_FIRST);
             return customerOrders;
         }
 
@@ -79,7 +88,7 @@ public class OrderRepository implements OrderStorage {
                 "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id " +
                 "LEFT JOIN drivers d ON o.driver_id = d.driver_id " +
                 "WHERE LOWER(o.customer_username) = LOWER(?) " +
-                "ORDER BY o.created_at DESC, o.order_id DESC";
+                "ORDER BY o.created_at DESC NULLS LAST, o.order_id DESC";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -95,6 +104,7 @@ public class OrderRepository implements OrderStorage {
 
                     customerOrders.add(instantiateOrderFromRow(rs, orderId, user, restaurant, items));
                 }
+                customerOrders.sort(NEWEST_FIRST);
                 return customerOrders;
             }
         } catch (SQLException e) {
@@ -215,8 +225,8 @@ public class OrderRepository implements OrderStorage {
         }
 
         String upsertOrderSql = "INSERT INTO orders (order_id, customer_username, restaurant_id, driver_id, order_type, " +
-                "total_price, final_price, delivery_distance, delivery_address, order_status, is_paid, scheduled_delivery_time) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                "total_price, final_price, delivery_distance, delivery_address, order_status, is_paid, scheduled_delivery_time, created_at) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                 "ON CONFLICT (order_id) DO UPDATE SET " +
                 "order_type = EXCLUDED.order_type, " +
                 "scheduled_delivery_time = EXCLUDED.scheduled_delivery_time, " +
@@ -252,6 +262,8 @@ public class OrderRepository implements OrderStorage {
                     } else {
                         stmt.setNull(12, Types.TIMESTAMP);
                     }
+                    if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
+                    else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
                     stmt.executeUpdate();
                 }
 
@@ -311,7 +323,7 @@ public class OrderRepository implements OrderStorage {
                 "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id " +
                 "LEFT JOIN users u ON LOWER(o.customer_username) = LOWER(u.username) " +
                 "LEFT JOIN drivers d ON o.driver_id = d.driver_id " +
-                "ORDER BY o.created_at DESC, o.order_id DESC";
+                "ORDER BY o.created_at DESC NULLS LAST, o.order_id DESC";
 
         List<Order> loaded = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();

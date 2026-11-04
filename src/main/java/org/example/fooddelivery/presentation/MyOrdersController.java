@@ -151,7 +151,6 @@ public class MyOrdersController extends CustomerPageController {
                                                     o.getOrderStatus() == OrderStatus.CANCELLED;
                                             default -> true;
                                         })
-                        .sorted(Comparator.comparingInt(Order::getOrderID).reversed())
                         .toList();
         Integer id = preferredId;
         if (id == null && ordersList.getSelectionModel().getSelectedItem() != null)
