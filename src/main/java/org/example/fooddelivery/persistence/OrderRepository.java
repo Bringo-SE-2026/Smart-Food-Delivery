@@ -36,10 +36,14 @@ public class OrderRepository implements OrderStorage {
             .thenComparing(Comparator.comparingInt(Order::getOrderID).reversed());
     private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Order> orderList;
+    private final boolean shared;
+    private static long sharedNextId = 1;
+    private long nextId = 1;
 
     public OrderRepository() { this(true); }
 
     public OrderRepository(boolean useShared) {
+        this.shared = useShared;
         orderList = useShared ? sharedOrders : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
         synchronized (orderList) {
@@ -54,6 +58,55 @@ public class OrderRepository implements OrderStorage {
             Order order = Order.restoreFromDatabase(1, customer, restaurant, orderItemList, 60.0, 5.0, "Nablus",
                     null, 60.0, false, OrderStatus.PENDING);
             orderList.add(order);
+        }
+    }
+    boolean shouldUseDatabase() {
+        return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
+    }
+
+    public int allocateOrderId() {
+        if (shouldUseDatabase()) {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement next = conn.prepareStatement(
+                         "SELECT nextval(pg_get_serial_sequence('orders', 'order_id'))");
+                 PreparedStatement exists = conn.prepareStatement(
+                         "SELECT 1 FROM orders WHERE order_id = ?")) {
+                while (true) {
+                    long id;
+                    try (ResultSet rs = next.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("Order sequence returned no ID");
+                        id = rs.getLong(1);
+                    }
+
+                    if (id <= 0 || id > Integer.MAX_VALUE) {
+                        throw new IllegalStateException("Positive int order IDs exhausted");
+                    }
+
+                    exists.setInt(1, (int) id);
+                    try (ResultSet rs = exists.executeQuery()) {
+                        if (!rs.next()) return (int) id;
+                    }
+                }
+            } catch (SQLException ex) {
+                throw new IllegalStateException(
+                        "Failed to allocate order ID (sequence may be exhausted)", ex);
+            }
+        }
+
+        synchronized (orderList) {
+            long candidate = shared ? sharedNextId : nextId;
+            for (Order order : orderList) {
+                candidate = Math.max(candidate, (long) order.getOrderID() + 1);
+            }
+
+            if (candidate > Integer.MAX_VALUE) {
+                throw new IllegalStateException("Positive int order IDs exhausted");
+            }
+
+            if (shared) sharedNextId = candidate + 1;
+            else nextId = candidate + 1;
+
+            return (int) candidate;
         }
     }
 
