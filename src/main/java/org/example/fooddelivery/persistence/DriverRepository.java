@@ -6,6 +6,8 @@ import org.example.fooddelivery.domain.Driver;
 import org.example.fooddelivery.domain.ElectricVehicleDriver;
 import org.example.fooddelivery.domain.MotorcycleDriver;
 import org.example.fooddelivery.domain.DriverDraft;
+import org.example.fooddelivery.domain.Order;
+import org.example.fooddelivery.domain.OrderStatus;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -170,60 +172,17 @@ public class DriverRepository {
         if (driver == null) return;
         validateDriver(driver);
 
-        String sql = "INSERT INTO drivers (driver_id, driver_name, is_available, distance, eta_minutes, " +
-                "driver_type, max_delivery_distance_km, max_order_items, battery_percentage, max_range_km) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-                "ON CONFLICT (driver_id) DO UPDATE SET " +
-                "driver_name = EXCLUDED.driver_name, is_available = EXCLUDED.is_available, " +
-                "distance = EXCLUDED.distance, eta_minutes = EXCLUDED.eta_minutes, " +
-                "driver_type = EXCLUDED.driver_type, max_delivery_distance_km = EXCLUDED.max_delivery_distance_km, " +
-                "max_order_items = EXCLUDED.max_order_items, battery_percentage = EXCLUDED.battery_percentage, " +
-                "max_range_km = EXCLUDED.max_range_km";
-        if (DatabaseConnection.isConfigured()) {
-            try (Connection conn = DatabaseConnection.getConnection();
-                 PreparedStatement stmt = conn.prepareStatement(sql)) {
-                stmt.setInt(1, driver.getDriverID());
-                stmt.setString(2, driver.getDriverName());
-                stmt.setBoolean(3, driver.isAvailable());
-                stmt.setDouble(4, driver.getDistance());
-                stmt.setDouble(5, driver.getEtaMinutes());
-                if (driver instanceof BicycleDriver bd) {
-                    stmt.setString(6, "BICYCLE");
-                    stmt.setDouble(7, bd.getMaxDeliveryDistanceKm());
-                    stmt.setNull(8, Types.INTEGER);
-                    stmt.setNull(9, Types.DOUBLE);
-                    stmt.setNull(10, Types.DOUBLE);
-                } else if (driver instanceof MotorcycleDriver md) {
-                    stmt.setString(6, "MOTORCYCLE");
-                    stmt.setDouble(7, md.getMaxDeliveryDistanceKm());
-                    stmt.setNull(8, Types.INTEGER);
-                    stmt.setNull(9, Types.DOUBLE);
-                    stmt.setNull(10, Types.DOUBLE);
-                } else if (driver instanceof CarDriver cd) {
-                    stmt.setString(6, "CAR");
-                    stmt.setNull(7, Types.DOUBLE);
-                    stmt.setInt(8, cd.getMaxOrderItems());
-                    stmt.setNull(9, Types.DOUBLE);
-                    stmt.setNull(10, Types.DOUBLE);
-                } else if (driver instanceof ElectricVehicleDriver ev) {
-                    stmt.setString(6, "EV");
-                    stmt.setNull(7, Types.DOUBLE);
-                    stmt.setNull(8, Types.INTEGER);
-                    stmt.setDouble(9, ev.getBatteryPercentage());
-                    stmt.setDouble(10, ev.getMaxRangeKm());
-                } else {
-                    stmt.setString(6, "STANDARD");
-                    stmt.setNull(7, Types.DOUBLE);
-                    stmt.setNull(8, Types.INTEGER);
-                    stmt.setNull(9, Types.DOUBLE);
-                    stmt.setNull(10, Types.DOUBLE);
+        synchronized (DriverRepository.class) {
+            if (shouldUseDatabase()) {
+                try (Connection conn = DatabaseConnection.getConnection()) {
+                    executeDriverUpsertOnConnection(conn, driver, false);
+                } catch (SQLException e) {
+                    throw new IllegalStateException("Could not save driver.", e);
                 }
-                stmt.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Could not save driver.", e);
             }
+
+            cacheDriverInMemory(driver);
         }
-        cacheDriverInMemory(driver);
     }
     private static void validateDriver(Driver driver) {
         Driver.validateData(driver.getDriverID(), driver.getDriverName(),
@@ -301,49 +260,78 @@ public class DriverRepository {
         }
     }
     private int executeDriverInsert(Connection conn, Driver driver) throws SQLException {
+        return executeDriverWrite(conn, driver, false, WriteMode.INSERT);
+    }
+
+    int executeDriverUpsertOnConnection(Connection conn, Driver driver,
+                                        boolean requireCurrentlyAvailable) throws SQLException {
+        return executeDriverWrite(conn, driver, requireCurrentlyAvailable, WriteMode.UPSERT);
+    }
+
+    private enum WriteMode {
+        INSERT, UPDATE, UPSERT
+    }
+
+    private int executeDriverWrite(Connection conn, Driver driver,
+                                   boolean requireCurrentlyAvailable, WriteMode mode) throws SQLException {
         validateDriver(driver);
 
         String sql = "INSERT INTO drivers (driver_id, driver_name, is_available, distance, eta_minutes, " +
                 "driver_type, max_delivery_distance_km, max_order_items, battery_percentage, max_range_km) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                (mode == WriteMode.INSERT ? "" : "ON CONFLICT (driver_id) DO UPDATE SET " +
+                        "driver_name = EXCLUDED.driver_name, is_available = EXCLUDED.is_available, " +
+                        "distance = EXCLUDED.distance, eta_minutes = EXCLUDED.eta_minutes, " +
+                        "driver_type = EXCLUDED.driver_type, max_delivery_distance_km = EXCLUDED.max_delivery_distance_km, " +
+                        "max_order_items = EXCLUDED.max_order_items, battery_percentage = EXCLUDED.battery_percentage, " +
+                        "max_range_km = EXCLUDED.max_range_km" +
+                        (requireCurrentlyAvailable ? " WHERE drivers.is_available = TRUE" : ""));
+
+        if (mode == WriteMode.UPDATE) {
+            sql = "UPDATE drivers SET driver_name = ?, is_available = ?, distance = ?, eta_minutes = ?, " +
+                    "driver_type = ?, max_delivery_distance_km = ?, max_order_items = ?, battery_percentage = ?, " +
+                    "max_range_km = ? WHERE driver_id = ?";
+        }
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, driver.getDriverID());
-            stmt.setString(2, driver.getDriverName());
-            stmt.setBoolean(3, driver.isAvailable());
-            stmt.setDouble(4, driver.getDistance());
-            stmt.setDouble(5, driver.getEtaMinutes());
+            stmt.setInt(mode == WriteMode.UPDATE ? 10 : 1, driver.getDriverID());
+            int shift = mode == WriteMode.UPDATE ? -1 : 0;
+
+            stmt.setString(2 + shift, driver.getDriverName());
+            stmt.setBoolean(3 + shift, driver.isAvailable());
+            stmt.setDouble(4 + shift, driver.getDistance());
+            stmt.setDouble(5 + shift, driver.getEtaMinutes());
 
             if (driver instanceof BicycleDriver bd) {
-                stmt.setString(6, "BICYCLE");
-                stmt.setDouble(7, bd.getMaxDeliveryDistanceKm());
-                stmt.setNull(8, Types.INTEGER);
-                stmt.setNull(9, Types.DOUBLE);
-                stmt.setNull(10, Types.DOUBLE);
+                stmt.setString(6 + shift, "BICYCLE");
+                stmt.setDouble(7 + shift, bd.getMaxDeliveryDistanceKm());
+                stmt.setNull(8 + shift, Types.INTEGER);
+                stmt.setNull(9 + shift, Types.DOUBLE);
+                stmt.setNull(10 + shift, Types.DOUBLE);
             } else if (driver instanceof MotorcycleDriver md) {
-                stmt.setString(6, "MOTORCYCLE");
-                stmt.setDouble(7, md.getMaxDeliveryDistanceKm());
-                stmt.setNull(8, Types.INTEGER);
-                stmt.setNull(9, Types.DOUBLE);
-                stmt.setNull(10, Types.DOUBLE);
+                stmt.setString(6 + shift, "MOTORCYCLE");
+                stmt.setDouble(7 + shift, md.getMaxDeliveryDistanceKm());
+                stmt.setNull(8 + shift, Types.INTEGER);
+                stmt.setNull(9 + shift, Types.DOUBLE);
+                stmt.setNull(10 + shift, Types.DOUBLE);
             } else if (driver instanceof CarDriver cd) {
-                stmt.setString(6, "CAR");
-                stmt.setNull(7, Types.DOUBLE);
-                stmt.setInt(8, cd.getMaxOrderItems());
-                stmt.setNull(9, Types.DOUBLE);
-                stmt.setNull(10, Types.DOUBLE);
+                stmt.setString(6 + shift, "CAR");
+                stmt.setNull(7 + shift, Types.DOUBLE);
+                stmt.setInt(8 + shift, cd.getMaxOrderItems());
+                stmt.setNull(9 + shift, Types.DOUBLE);
+                stmt.setNull(10 + shift, Types.DOUBLE);
             } else if (driver instanceof ElectricVehicleDriver ev) {
-                stmt.setString(6, "EV");
-                stmt.setNull(7, Types.DOUBLE);
-                stmt.setNull(8, Types.INTEGER);
-                stmt.setDouble(9, ev.getBatteryPercentage());
-                stmt.setDouble(10, ev.getMaxRangeKm());
+                stmt.setString(6 + shift, "EV");
+                stmt.setNull(7 + shift, Types.DOUBLE);
+                stmt.setNull(8 + shift, Types.INTEGER);
+                stmt.setDouble(9 + shift, ev.getBatteryPercentage());
+                stmt.setDouble(10 + shift, ev.getMaxRangeKm());
             } else {
-                stmt.setString(6, "STANDARD");
-                stmt.setNull(7, Types.DOUBLE);
-                stmt.setNull(8, Types.INTEGER);
-                stmt.setNull(9, Types.DOUBLE);
-                stmt.setNull(10, Types.DOUBLE);
+                stmt.setString(6 + shift, "STANDARD");
+                stmt.setNull(7 + shift, Types.DOUBLE);
+                stmt.setNull(8 + shift, Types.INTEGER);
+                stmt.setNull(9 + shift, Types.DOUBLE);
+                stmt.setNull(10 + shift, Types.DOUBLE);
             }
 
             return stmt.executeUpdate();
@@ -411,6 +399,90 @@ public class DriverRepository {
                 cacheDriverInMemory(driver);
                 return copyDriver(driver);
             }
+        }
+    }
+    public void saveDriverManually(Driver driver, OrderRepository orders) {
+        if (driver == null) return;
+        validateDriver(driver);
+
+        synchronized (DriverRepository.class) {
+            if (shouldUseDatabase()) {
+                saveDriverManuallyToDatabase(driver);
+                cacheDriverInMemory(driver);
+            } else {
+                if (findById(driver.getDriverID()) == null) {
+                    throw new IllegalArgumentException("Driver not found.");
+                }
+
+                if (driver.isAvailable()) {
+                    for (Order order : orders.getAllOrders()) {
+                        if (order.getDriver() != null
+                                && order.getDriver().getDriverID() == driver.getDriverID()
+                                && order.getOrderStatus() != OrderStatus.DELIVERED
+                                && order.getOrderStatus() != OrderStatus.CANCELLED) {
+                            throw activeOrderAvailabilityError();
+                        }
+                    }
+                }
+
+                saveDriver(driver);
+            }
+        }
+    }
+
+    private static IllegalStateException activeOrderAvailabilityError() {
+        return new IllegalStateException(
+                "This driver is assigned to an active order and cannot be marked available.");
+    }
+
+    private void saveDriverManuallyToDatabase(Driver driver) {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            conn.setAutoCommit(false);
+
+            try {
+                try (PreparedStatement lock = conn.prepareStatement(
+                        "SELECT driver_id FROM drivers WHERE driver_id = ? FOR UPDATE")) {
+                    lock.setInt(1, driver.getDriverID());
+                    try (ResultSet rs = lock.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new IllegalArgumentException("Driver not found.");
+                        }
+                    }
+                }
+
+                if (driver.isAvailable()) {
+                    try (PreparedStatement active = conn.prepareStatement(
+                            "SELECT 1 FROM orders WHERE driver_id = ? AND "
+                                    + "(order_status IS NULL OR order_status NOT IN ('DELIVERED', 'CANCELLED')) LIMIT 1")) {
+                        active.setInt(1, driver.getDriverID());
+                        try (ResultSet rs = active.executeQuery()) {
+                            if (rs.next()) throw activeOrderAvailabilityError();
+                        }
+                    }
+                }
+
+                if (executeDriverWrite(conn, driver, false, WriteMode.UPDATE) != 1) {
+                    throw new IllegalArgumentException("Driver not found.");
+                }
+
+                conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+                throw ex;
+            } finally {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(
+                    "Failed to save driver to database: " + ex.getMessage(), ex);
         }
     }
 }
