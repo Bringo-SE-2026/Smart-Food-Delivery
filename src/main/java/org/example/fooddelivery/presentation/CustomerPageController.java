@@ -174,9 +174,6 @@ public abstract class CustomerPageController implements UserAwareController {
     }
 
     protected static String errorMessage(Throwable error) {
-        if (error instanceof IllegalArgumentException
-                || error instanceof IllegalStateException
-                || error instanceof SecurityException) return error.getMessage();
-        return "Could not complete this action. Please try again.";
+        return UserErrorMessages.message(error);
     }
 }

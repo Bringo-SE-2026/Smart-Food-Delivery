@@ -253,8 +253,7 @@ public class MenuController {
                 lblCartError.setText("Order #" + placedOrder.getOrderID()
                         + " was placed. Please do not submit it again.");
             } else {
-                lblCartError.setText(e.getMessage() == null
-                        ? "Could not place your order. Please try again." : e.getMessage());
+                lblCartError.setText(UserErrorMessages.message(e, UserErrorMessages.Operation.CHECKOUT));
                 btnPlaceOrder.setDisable(false);
             }
         }
