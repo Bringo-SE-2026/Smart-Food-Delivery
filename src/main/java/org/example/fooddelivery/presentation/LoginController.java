@@ -92,7 +92,7 @@ public class LoginController implements Initializable {
             }
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Login failed for user: {0}", username);
-            showError(e.getMessage() != null ? e.getMessage() : "Invalid credentials.");
+            showError(UserErrorMessages.message(e, UserErrorMessages.Operation.SIGN_IN));
         }
     }
 

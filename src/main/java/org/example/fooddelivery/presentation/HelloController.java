@@ -102,8 +102,7 @@ public class HelloController implements Initializable {
             goToLogin(event);
 
         } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Error registering user: {0}", e.getMessage());
-            showMessage(e.getMessage() != null ? e.getMessage() : "Registration failed.", false);
+            showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
         }
     }
 

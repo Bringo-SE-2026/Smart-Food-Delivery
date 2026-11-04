@@ -174,11 +174,7 @@ public abstract class ManagerPageController implements UserAwareController {
     }
 
     protected static String errorMessage(Throwable error) {
-        if (error instanceof IllegalArgumentException
-                || error instanceof IllegalStateException
-                || error instanceof SecurityException
-                || error instanceof NoSuchElementException) return error.getMessage();
-        return "Could not complete this action. Please try again.";
+        return UserErrorMessages.message(error);
     }
 
     public static String statusLabel(OrderStatus status) {
