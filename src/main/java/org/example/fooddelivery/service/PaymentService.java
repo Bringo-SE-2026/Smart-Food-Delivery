@@ -2,6 +2,7 @@ package org.example.fooddelivery.service;
 import java.util.NoSuchElementException;
 import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.persistence.OrderStorage;
+import org.example.fooddelivery.domain.OrderStatus;
 
 public class PaymentService {
     private final OrderStorage orderStorage;
@@ -15,6 +16,10 @@ public class PaymentService {
         if(order ==null)
         {
             throw new NoSuchElementException("Order not found");
+        }
+        if (order.getOrderStatus() != OrderStatus.OUT_FOR_DELIVERY) {
+            throw new IllegalStateException(
+                    "Cash payment can only be recorded while the order is out for delivery.");
         }
         if(order.isPaid())
         {

@@ -5,8 +5,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import java.util.NoSuchElementException;
 import static org.mockito.Mockito.*;
+import org.example.fooddelivery.domain.OrderStatus;
 
 public class PaymentServiceTest {
+    private static void outForDelivery(Order order) {
+        for (OrderStatus status : java.util.List.of(
+                OrderStatus.CONFIRMED,
+                OrderStatus.PREPARING,
+                OrderStatus.READY,
+                OrderStatus.OUT_FOR_DELIVERY)) {
+            order.setOrderStatus(status);
+        }
+    }
     @Test
     void testOrderNotFound()
     {
@@ -19,6 +29,7 @@ public class PaymentServiceTest {
     void testOrderAlreadyPaid()
     {
         OrderRepository orderRepository=new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         Order order=orderRepository.findById(1);
         order.setPaid(true);
         PaymentService paymentService=new PaymentService(orderRepository);
@@ -29,6 +40,7 @@ public class PaymentServiceTest {
     void testNegativePayment()
     {
         OrderRepository orderRepository=new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         PaymentService paymentService=new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class,()->{paymentService.processCashPayment(1,-100.0);});
@@ -37,6 +49,7 @@ public class PaymentServiceTest {
     void testInsufficientPayment()
     {
         OrderRepository orderRepository = new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         Order order = orderRepository.findById(1);
         order.setFinalPrice(100.0);
 
@@ -48,6 +61,7 @@ public class PaymentServiceTest {
     void testZeroPayment()
     {
         OrderRepository orderRepository = new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         PaymentService paymentService = new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class, () -> {paymentService.processCashPayment(1, 0.0);});
@@ -56,6 +70,7 @@ public class PaymentServiceTest {
     void testNaNPayment()
     {
         OrderRepository orderRepository = new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         PaymentService paymentService = new PaymentService(orderRepository);
 
         assertThrows(IllegalArgumentException.class, () -> {paymentService.processCashPayment(1, Double.NaN);});
@@ -67,6 +82,7 @@ public class PaymentServiceTest {
                 org.mockito.Mockito.mock(org.example.fooddelivery.persistence.OrderStorage.class);
         Order order = new Order(10, null, null, java.util.Collections.emptyList(), 50.0, 3.0, "Nablus");
         order.setFinalPrice(55.0);
+        outForDelivery(order);
 
         org.mockito.Mockito.when(mockStorage.findById(10)).thenReturn(order);
         doAnswer(call -> {
@@ -101,6 +117,7 @@ public class PaymentServiceTest {
     void testSuccessfulPayment()
     {
         OrderRepository orderRepository = new OrderRepository(false);
+        outForDelivery(orderRepository.findById(1));
         Order order = orderRepository.findById(1);
         order.setPaid(false);
         order.setFinalPrice(90.0);

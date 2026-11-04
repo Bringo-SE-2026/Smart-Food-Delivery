@@ -222,6 +222,10 @@ public final class ManagerServices {
         driverRepository.syncFromDatabase();
         return driverRepository.getAllDrivers();
     }
+    public Driver createDriver(User manager, DriverDraft draft) {
+        requireManager(manager);
+        return driverRepository.createDriver(draft);
+    }
 
     public Driver saveDriver(User manager, Driver driver) {
         requireManager(manager);
