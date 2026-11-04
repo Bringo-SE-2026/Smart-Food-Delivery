@@ -235,13 +235,8 @@ public class OrderService {
 
         OrderStatus currentStatus = order.getOrderStatus();
 
-        if (currentStatus == OrderStatus.DELIVERED || currentStatus == OrderStatus.CANCELLED) {
-            throw new IllegalStateException("Delivered or Cancelled orders cannot be modified.");
-        }
-
-        if (!isValidTransition(currentStatus, newStatus)) {
-            throw new IllegalArgumentException("Invalid state transition from " + currentStatus + " to " + newStatus);
-        }
+        order.validateStatusTransition(newStatus);
+        if (currentStatus == newStatus) return order;
 
         Order updated =order.copy();
         updated.setOrderStatus(newStatus);
@@ -253,30 +248,6 @@ public class OrderService {
         notifyObservers(order);
 
         return order;
-    }
-
-    private boolean isValidTransition(OrderStatus current, OrderStatus next) {
-        if (current == null || next == null) {
-            return false;
-        }
-        if (next == OrderStatus.CANCELLED) {
-            return current == OrderStatus.PENDING;
-        }
-
-        switch (current) {
-            case PENDING:
-                return next == OrderStatus.CONFIRMED;
-            case CONFIRMED:
-                return next == OrderStatus.PREPARING;
-            case PREPARING:
-                return next == OrderStatus.READY;
-            case READY:
-                return next == OrderStatus.OUT_FOR_DELIVERY;
-            case OUT_FOR_DELIVERY:
-                return next == OrderStatus.DELIVERED;
-            default:
-                return false;
-        }
     }
 
     public double calculateOrderTotal(int orderId, double distance, PricingStrategy strategy) {
