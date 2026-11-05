@@ -409,6 +409,8 @@ class TransactionalNotificationTest {
     void testCheckoutReturnsCommittedOrderEvenWhenNotificationDeliveryIsOffline() {
         CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false), drivers);
         orders.addNotificationObserver(new CustomerNotifier(inbox));
+        OrderObserver observer = mock(OrderObserver.class);
+        customers.orders().addObserver(observer);
         doThrow(new IllegalStateException("Inbox offline")).when(inbox).deliverInMemory(any());
         Restaurant restaurant = restaurants.findById(1);
         ShoppingCart.Snapshot cart = new ShoppingCart.Snapshot(restaurant,
@@ -416,6 +418,8 @@ class TransactionalNotificationTest {
 
         Order saved = customers.checkout(customer, cart, "Nablus");
 
+        Order retry = customers.checkout(customer, cart, "Nablus");
+        assertSame(saved, retry);
         assertSame(saved, orders.findById(saved.getOrderID()));
         verify(orders, times(1)).insertOrder(saved);
         assertEquals(1, outbox.pendingMemoryCount());
@@ -426,6 +430,15 @@ class TransactionalNotificationTest {
         assertEquals(1, messages().size());
         verify(orders, times(1)).insertOrder(saved);
         assertEquals(2, orders.getAllOrders().size());
+        Notification delivered = messages().get(0);
+        inbox.markRead(delivered.recipient(), List.of(delivered.id()));
+        assertSame(saved, customers.checkout(customer, cart, "Nablus"));
+        assertEquals(1, messages().size());
+        assertTrue(messages().get(0).read());
+        assertEquals(delivered.createdAt(), messages().get(0).createdAt());
+        assertEquals(0, outbox.dispatchBatch(32));
+        verify(observer, times(1)).update(saved);
+        verify(orders, times(1)).insertOrder(saved);
     }
 
 }
