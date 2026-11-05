@@ -20,6 +20,7 @@ public class OrderService {
     private final OrderStorage orderRepository;
     private final DriverRepository driverRepository;
     private final List<OrderObserver> observers = new ArrayList<>();
+    public static final double MAX_DELIVERY_RADIUS_KM = 15.0;
 
     public OrderService(OrderStorage orderRepository) {
         this(orderRepository, null);
@@ -135,7 +136,6 @@ public class OrderService {
             throw new IllegalArgumentException("Invalid delivery address.");
         }
 
-        final double MAX_DELIVERY_RADIUS_KM = 15.0;
 
         if (!Double.isFinite(deliveryDistance) || deliveryDistance <= 0 || deliveryDistance > MAX_DELIVERY_RADIUS_KM) {
             throw new IllegalArgumentException(

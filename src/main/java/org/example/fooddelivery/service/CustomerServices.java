@@ -15,6 +15,10 @@ import org.example.fooddelivery.service.observer.RestaurantNotifier;
 import org.example.fooddelivery.service.strategy.ExpressPricingStrategy;
 import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
 import org.example.fooddelivery.service.strategy.PricingStrategy;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -31,6 +35,52 @@ public final class CustomerServices {
     private final OrderRepository orderRepository;
     private final OrderService orders;
     private final UserRepository users;
+    private static final Pattern COORD_PATTERN =
+            Pattern.compile("(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)");
+
+    private static final Map<String, double[]> RECOGNIZED_ADDRESS_COORDS = new LinkedHashMap<>();
+
+    static {
+        RECOGNIZED_ADDRESS_COORDS.put("rafidia", new double[]{32.2265, 35.2320});
+        RECOGNIZED_ADDRESS_COORDS.put("رفيديا", new double[]{32.2265, 35.2320});
+        RECOGNIZED_ADDRESS_COORDS.put("beit wazan", new double[]{32.2315, 35.2110});
+        RECOGNIZED_ADDRESS_COORDS.put("بيت وزن", new double[]{32.2315, 35.2110});
+        RECOGNIZED_ADDRESS_COORDS.put("old city", new double[]{32.2185, 35.2615});
+        RECOGNIZED_ADDRESS_COORDS.put("البلدة القديمة", new double[]{32.2185, 35.2615});
+        RECOGNIZED_ADDRESS_COORDS.put("balata", new double[]{32.2080, 35.2860});
+        RECOGNIZED_ADDRESS_COORDS.put("بلاطة", new double[]{32.2080, 35.2860});
+        RECOGNIZED_ADDRESS_COORDS.put("askar", new double[]{32.2210, 35.2930});
+        RECOGNIZED_ADDRESS_COORDS.put("عسكر", new double[]{32.2210, 35.2930});
+        RECOGNIZED_ADDRESS_COORDS.put("huwara", new double[]{32.1520, 35.2580});
+        RECOGNIZED_ADDRESS_COORDS.put("حوارة", new double[]{32.1520, 35.2580});
+        RECOGNIZED_ADDRESS_COORDS.put("anabta", new double[]{32.3070, 35.1190});
+        RECOGNIZED_ADDRESS_COORDS.put("عنبتا", new double[]{32.3070, 35.1190});
+        RECOGNIZED_ADDRESS_COORDS.put("tulkarm", new double[]{32.3104, 35.0286});
+        RECOGNIZED_ADDRESS_COORDS.put("طولكرم", new double[]{32.3104, 35.0286});
+        RECOGNIZED_ADDRESS_COORDS.put("jenin", new double[]{32.4607, 35.3009});
+        RECOGNIZED_ADDRESS_COORDS.put("جنين", new double[]{32.4607, 35.3009});
+        RECOGNIZED_ADDRESS_COORDS.put("qalqilya", new double[]{32.1897, 34.9706});
+        RECOGNIZED_ADDRESS_COORDS.put("قلقيلية", new double[]{32.1897, 34.9706});
+        RECOGNIZED_ADDRESS_COORDS.put("ramallah", new double[]{31.9038, 35.2034});
+        RECOGNIZED_ADDRESS_COORDS.put("رام الله", new double[]{31.9038, 35.2034});
+        RECOGNIZED_ADDRESS_COORDS.put("hebron", new double[]{31.5326, 35.0998});
+        RECOGNIZED_ADDRESS_COORDS.put("الخليل", new double[]{31.5326, 35.0998});
+        RECOGNIZED_ADDRESS_COORDS.put("bethlehem", new double[]{31.7054, 35.2024});
+        RECOGNIZED_ADDRESS_COORDS.put("بيت لحم", new double[]{31.7054, 35.2024});
+        RECOGNIZED_ADDRESS_COORDS.put("jericho", new double[]{31.8611, 35.4618});
+        RECOGNIZED_ADDRESS_COORDS.put("أريحا", new double[]{31.8611, 35.4618});
+        RECOGNIZED_ADDRESS_COORDS.put("jerusalem", new double[]{31.7683, 35.2137});
+        RECOGNIZED_ADDRESS_COORDS.put("القدس", new double[]{31.7683, 35.2137});
+        RECOGNIZED_ADDRESS_COORDS.put("nablus", new double[]{32.2250, 35.2600});
+        RECOGNIZED_ADDRESS_COORDS.put("نابلس", new double[]{32.2250, 35.2600});
+        RECOGNIZED_ADDRESS_COORDS.put("maadi", new double[]{29.9602, 31.2569});
+        RECOGNIZED_ADDRESS_COORDS.put("zamalek", new double[]{30.0609, 31.2197});
+        RECOGNIZED_ADDRESS_COORDS.put("dokki", new double[]{30.0385, 31.2122});
+        RECOGNIZED_ADDRESS_COORDS.put("giza", new double[]{30.0131, 31.2089});
+        RECOGNIZED_ADDRESS_COORDS.put("nasr city", new double[]{30.0561, 31.3301});
+        RECOGNIZED_ADDRESS_COORDS.put("heliopolis", new double[]{30.0866, 31.3220});
+        RECOGNIZED_ADDRESS_COORDS.put("cairo", new double[]{30.0444, 31.2357});
+    }
 
     public CustomerServices() {
         this(new RestaurantRepository(), new OrderRepository(), new UserRepository());
@@ -63,54 +113,112 @@ public final class CustomerServices {
     }
 
     public static double calculateDeliveryDistance(User customer) {
-        return calculateDeliveryDistance(customer, null, null);
+        double[] destCoords = resolveDestinationCoordinates(customer, customer != null ? customer.getAddress() : null);
+        if (destCoords == null) {
+            throw new IllegalArgumentException("Could not resolve delivery location coordinates.");
+        }
+        return Math.max(0.5, haversineKm(HUB_LATITUDE, HUB_LONGITUDE, destCoords[0], destCoords[1]));
     }
 
     public static double calculateDeliveryDistance(User customer, Restaurant restaurant) {
-        return calculateDeliveryDistance(customer, restaurant, null);
+        return calculateDeliveryDistance(customer, restaurant, customer != null ? customer.getAddress() : null);
     }
 
-    public static double calculateDeliveryDistance(
-            User customer, Restaurant restaurant, String overrideAddress) {
-        double originLat =
-                (restaurant != null && restaurant.getLatitude() != null)
-                        ? restaurant.getLatitude()
-                        : HUB_LATITUDE;
-        double originLon =
-                (restaurant != null && restaurant.getLongitude() != null)
-                        ? restaurant.getLongitude()
-                        : HUB_LONGITUDE;
-
-        Double destLat = (customer != null) ? customer.getLatitude() : null;
-        Double destLon = (customer != null) ? customer.getLongitude() : null;
-
-        if (overrideAddress != null && !overrideAddress.isBlank()) {
-            String trimmed = overrideAddress.trim();
-            String savedAddr =
-                    (customer != null && customer.getAddress() != null)
-                            ? customer.getAddress().trim()
-                            : "";
-            if (!trimmed.equalsIgnoreCase(savedAddr)) {
-                double[] resolved = resolveAddressCoordinates(trimmed);
-                if (resolved == null)
-                    throw new IllegalArgumentException("Choose a mapped delivery location before ordering.");
-                destLat = resolved[0];
-                destLon = resolved[1];
-            }
-        }
-
-        if (destLat == null || destLon == null) {
-            if (restaurant != null
-                    && restaurant.getLatitude() != null
-                    && restaurant.getLongitude() != null) {
-                return computeHaversineKm(originLat, originLon, HUB_LATITUDE, HUB_LONGITUDE);
-            }
-            return DELIVERY_DISTANCE_KM;
-        }
-        return computeHaversineKm(originLat, originLon, destLat, destLon);
+    public static boolean hasUsableRestaurantCoordinates(Restaurant restaurant) {
+        return restaurant != null
+                && restaurant.getLatitude() != null
+                && restaurant.getLongitude() != null
+                && Double.isFinite(restaurant.getLatitude())
+                && Double.isFinite(restaurant.getLongitude())
+                && restaurant.getLatitude() >= -90.0 && restaurant.getLatitude() <= 90.0
+                && restaurant.getLongitude() >= -180.0 && restaurant.getLongitude() <= 180.0;
     }
 
-    private static double computeHaversineKm(double lat1Deg, double lon1Deg, double lat2Deg, double lon2Deg) {
+    public static double calculateDeliveryDistance(User customer, Restaurant restaurant, String deliveryAddress) {
+        if (!hasUsableRestaurantCoordinates(restaurant)) {
+            throw new IllegalArgumentException(
+                    "Restaurant coordinates are missing or invalid; cannot validate delivery distance.");
+        }
+
+        double[] destCoords = resolveDestinationCoordinates(customer, deliveryAddress);
+        if (destCoords == null) {
+            throw new IllegalArgumentException(
+                    "Could not resolve delivery location coordinates for the specified address.");
+        }
+
+        double km = haversineKm(restaurant.getLatitude(), restaurant.getLongitude(), destCoords[0], destCoords[1]);
+        return Math.max(0.5, km);
+    }
+
+    public static double[] resolveDestinationCoordinates(User customer, String deliveryAddress) {
+        String trimmedDelivery = (deliveryAddress != null && !deliveryAddress.isBlank())
+                ? deliveryAddress.trim()
+                : null;
+        String customerAddress = (customer != null && customer.getAddress() != null && !customer.getAddress().isBlank())
+                ? customer.getAddress().trim()
+                : null;
+        String effectiveAddress = trimmedDelivery != null ? trimmedDelivery : customerAddress;
+
+        double[] explicitCoords = parseExplicitCoordinates(effectiveAddress);
+        if (explicitCoords != null) {
+            return explicitCoords;
+        }
+
+        boolean hasCustomerCoords = customer != null
+                && customer.getLatitude() != null
+                && customer.getLongitude() != null
+                && Double.isFinite(customer.getLatitude())
+                && Double.isFinite(customer.getLongitude())
+                && customer.getLatitude() >= -90.0 && customer.getLatitude() <= 90.0
+                && customer.getLongitude() >= -180.0 && customer.getLongitude() <= 180.0;
+
+        boolean addressUnchanged = trimmedDelivery == null
+                || (customerAddress != null && trimmedDelivery.equalsIgnoreCase(customerAddress));
+
+        if (addressUnchanged && hasCustomerCoords) {
+            return new double[]{customer.getLatitude(), customer.getLongitude()};
+        }
+
+        return parseRecognizedAddress(effectiveAddress);
+    }
+
+    private static double[] parseExplicitCoordinates(String deliveryAddress) {
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
+            return null;
+        }
+        Matcher m = COORD_PATTERN.matcher(deliveryAddress);
+        if (m.find()) {
+            try {
+                double lat = Double.parseDouble(m.group(1));
+                double lon = Double.parseDouble(m.group(2));
+                if (Double.isFinite(lat) && Double.isFinite(lon)
+                        && lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0) {
+                    return new double[]{lat, lon};
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
+    public static double[] parseRecognizedAddress(String deliveryAddress) {
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
+            return null;
+        }
+        double[] explicit = parseExplicitCoordinates(deliveryAddress);
+        if (explicit != null) {
+            return explicit;
+        }
+        String normalized = deliveryAddress.trim().toLowerCase(Locale.ROOT);
+        for (Map.Entry<String, double[]> entry : RECOGNIZED_ADDRESS_COORDS.entrySet()) {
+            if (normalized.contains(entry.getKey())) {
+                return new double[]{entry.getValue()[0], entry.getValue()[1]};
+            }
+        }
+        return null;
+    }
+
+    private static double haversineKm(double lat1Deg, double lon1Deg, double lat2Deg, double lon2Deg) {
         double lat1 = Math.toRadians(lat1Deg);
         double lon1 = Math.toRadians(lon1Deg);
         double lat2 = Math.toRadians(lat2Deg);
@@ -120,54 +228,7 @@ public final class CustomerServices {
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
                 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        double km = 6371.0 * c;
-
-        if (km > 15.0) {
-            return km;
-        }
-
-        return Math.max(0.5, ShoppingCart.roundMoney(km));
-    }
-
-    public static double[] resolveAddressCoordinates(String address) {
-        if (address == null || address.isBlank()) {
-            return null;
-        }
-        String norm = address.trim().toLowerCase(Locale.ROOT);
-        if (norm.contains("rafidia") || norm.contains("رفيديا")) {
-            return new double[] {32.2255, 35.2310};
-        }
-        if (norm.contains("makhfiya") || norm.contains("مخفية") || norm.contains("المخفية")) {
-            return new double[] {32.2240, 35.2420};
-        }
-        if (norm.contains("askar") || norm.contains("عسكر")) {
-            return new double[] {32.2190, 35.2890};
-        }
-        if (norm.contains("beit iba") || norm.contains("بيت ايبا") || norm.contains("بيت إيبا")) {
-            return new double[] {32.2380, 35.2050};
-        }
-        if (norm.contains("huwara") || norm.contains("حوارة")) {
-            return new double[] {32.1520, 35.2580};
-        }
-        if (norm.contains("anabta") || norm.contains("عنبتا")) {
-            return new double[] {32.3070, 35.1180};
-        }
-        if (norm.contains("tulkarm") || norm.contains("طولكرم")) {
-            return new double[] {32.3104, 35.0286};
-        }
-        if (norm.contains("jenin") || norm.contains("جنين")) {
-            return new double[] {32.4607, 35.3009};
-        }
-        if (norm.contains("ramallah") || norm.contains("رام الله")) {
-            return new double[] {31.9038, 35.2034};
-        }
-        if (norm.contains("qalqilya") || norm.contains("قلقيلية")) {
-            return new double[] {32.1897, 34.9706};
-        }
-        if (norm.contains("nablus") || norm.contains("نابلس")) {
-            return new double[] {32.2211, 35.2544};
-        }
-        return null;
+        return 6371.0 * c;
     }
 
     public RestaurantService restaurants() {
@@ -177,6 +238,9 @@ public final class CustomerServices {
 
     public CustomerServices customerOrders() {
         return this;
+    }
+    public OrderService orders() {
+        return orders;
     }
 
     public List<Order> list(User customer) {
@@ -221,24 +285,45 @@ public final class CustomerServices {
     public record Quote(double subtotal, double deliveryFee, double total) {}
 
     public Quote quote(ShoppingCart cart) {
-        return quote(cart, null, "Standard", null);
+        return quote(cart, null, "Standard");
     }
 
     public Quote quote(ShoppingCart cart, User customer, String orderType) {
-        return quote(cart, customer, orderType, null);
+        return quote(cart, customer, orderType, customer != null ? customer.getAddress() : null);
+    }
+    public static final class QuoteUnavailableException extends IllegalArgumentException {
+        public QuoteUnavailableException(String message) { super(message); }
     }
 
-    public Quote quote(ShoppingCart cart, User customer, String orderType, String overrideAddress) {
-        if (cart.isEmpty()) return new Quote(0, 0, 0);
-        double subtotal = cart.subtotal();
-        double distance = calculateDeliveryDistance(customer, cart.restaurant(), overrideAddress);
+    public Quote quote(ShoppingCart cart, User customer, String orderType, String deliveryAddress) {
+        if (cart == null || cart.isEmpty()) return new Quote(0, 0, 0);
+        return quote(cart.restaurant(), cart.subtotal(), customer, orderType, deliveryAddress);
+    }
+    public Quote quote(Restaurant restaurant, double subtotal, User customer, String orderType, String deliveryAddress) {
+        if (!OrderService.isMeaningfulAddress(deliveryAddress)) {
+            throw new QuoteUnavailableException(
+                    "Enter a valid delivery address or choose your delivery location on Home.");
+        }
+        if (!hasUsableRestaurantCoordinates(restaurant)) {
+            throw new QuoteUnavailableException(
+                    "This restaurant's location is missing or invalid. Delivery cannot be quoted.");
+        }
+        final double distance;
+        try {
+            distance = calculateDeliveryDistance(customer, restaurant, deliveryAddress);
+        } catch (IllegalArgumentException ex) {
+            throw new QuoteUnavailableException(
+                    "Could not resolve this delivery location. Enter a recognized address or choose your location on Home.");
+        }
+        if (!Double.isFinite(distance) || distance <= 0 || distance > OrderService.MAX_DELIVERY_RADIUS_KM) {
+            throw new QuoteUnavailableException("This location is outside the 15 km delivery zone. Choose a closer delivery location.");
+        }
         PricingStrategy strategy = "Express".equalsIgnoreCase(orderType)
                 ? new ExpressPricingStrategy()
                 : new NormalPricingStrategy();
         double total = ShoppingCart.roundMoney(strategy.calculateFinalPrice(subtotal, distance));
         return new Quote(subtotal, ShoppingCart.roundMoney(total - subtotal), total);
     }
-
     public Order checkout(User customer, ShoppingCart.Snapshot cart, String address) {
         return checkout(customer, cart, address, "Standard", null);
     }
@@ -287,13 +372,5 @@ public final class CustomerServices {
                 address,
                 new NormalPricingStrategy());
     }
-    public static boolean hasUsableRestaurantCoordinates(Restaurant restaurant) {
-        return restaurant != null
-                && restaurant.getLatitude() != null
-                && restaurant.getLongitude() != null
-                && Double.isFinite(restaurant.getLatitude())
-                && Double.isFinite(restaurant.getLongitude())
-                && restaurant.getLatitude() >= -90.0 && restaurant.getLatitude() <= 90.0
-                && restaurant.getLongitude() >= -180.0 && restaurant.getLongitude() <= 180.0;
-    }
+
 }
