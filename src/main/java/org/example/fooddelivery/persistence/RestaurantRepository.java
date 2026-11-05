@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.sql.Types;
 
 public class RestaurantRepository {
     private static final Logger LOGGER = Logger.getLogger(RestaurantRepository.class.getName());
@@ -100,70 +101,31 @@ public class RestaurantRepository {
     }
 
     public Restaurant findById(int restaurantId) {
-        for (Restaurant r : restaurants) {
-            if (r != null && r.getId() == restaurantId) {
-                return r;
+        synchronized (restaurants) {
+            for (Restaurant r : restaurants) {
+                if (r != null && r.getId() == restaurantId) {
+                    return r;
+                }
             }
         }
         return null;
     }
 
-    public void saveRestaurant(Restaurant restaurant) {
-        if (restaurant == null) return;
-        int id = restaurant.getId();
-        if (id <= 0) {
-            id = restaurants.stream().mapToInt(Restaurant::getId).max().orElse(0) + 1;
-        }
-        String category = restaurant.getCategory() != null && !restaurant.getCategory().isBlank()
-                ? restaurant.getCategory().trim() : "Uncategorized";
-        Restaurant saved = new Restaurant(
-                id,
-                restaurant.getName(),
-                restaurant.isOpen(),
-                restaurant.getLatitude() != null ? restaurant.getLatitude() : 32.2211,
-                restaurant.getLongitude() != null ? restaurant.getLongitude() : 35.2544);
-        saved.setCategory(category);
-        if (restaurant.getMenu() != null) {
-            for (MenuItem m : restaurant.getMenu()) {
-                saved.addMenuItem(m);
-            }
-        }
-
-        String sql = "INSERT INTO restaurants (restaurant_id, name, is_open, category, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?) " +
-                "ON CONFLICT (restaurant_id) DO UPDATE SET name = EXCLUDED.name, is_open = EXCLUDED.is_open, " +
-                "category = EXCLUDED.category, latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude";
-        if (shouldUseDatabase()) {
-            try (Connection conn = DatabaseConnection.getConnection();
-                 PreparedStatement stmt = conn.prepareStatement(sql)) {
-                stmt.setInt(1, id);
-                stmt.setString(2, saved.getName());
-                stmt.setBoolean(3, saved.isOpen());
-                stmt.setString(4, category);
-                if (saved.getLatitude() == null) stmt.setNull(5, java.sql.Types.DOUBLE);
-                else stmt.setDouble(5, saved.getLatitude());
-                if (saved.getLongitude() == null) stmt.setNull(6, java.sql.Types.DOUBLE);
-                else stmt.setDouble(6, saved.getLongitude());
-                stmt.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Could not save restaurant.", e);
-            }
-        }
+    public void saveRestaurant(Restaurant draft) {
+        if (draft == null) return;
+        Restaurant saved = validatedRestaurant(draft, false);
         synchronized (restaurants) {
-            boolean replaced = false;
-            for (int i = 0; i < restaurants.size(); i++) {
-                if (restaurants.get(i).getId() == id) {
-                    saved.getMenu().clear();
-                    for (MenuItem item : restaurants.get(i).getMenu()) saved.addMenuItem(copyItem(item));
-                    restaurants.set(i, saved);
-                    replaced = true;
-                    break;
-                }
+            Restaurant current = findById(saved.getId());
+            if (shouldUseDatabase()) {
+                transaction(conn -> writeRestaurant(conn, saved, false));
+            } else if (current == null) {
+                throw new IllegalArgumentException("Restaurant not found.");
             }
-            if (!replaced) {
-                restaurants.add(saved);
-            }
+            saved.getMenu().clear();
+            if (current != null) for (MenuItem item : current.getMenu()) saved.addMenuItem(copyItem(item));
+            if (current != null) restaurants.set(restaurants.indexOf(current), saved);
+            else restaurants.add(saved);
         }
-
     }
 
     public MenuItem createMenuItem(int restaurantId, MenuItem item) {
@@ -283,6 +245,126 @@ public class RestaurantRepository {
             int affected = stmt.executeUpdate();
             if (!creation && affected == 0) throw new IllegalArgumentException("Menu item not found in this restaurant.");
             if (affected != 1) throw new SQLException("Menu item write did not affect exactly one record.");
+        }
+    }
+
+    public Restaurant createRestaurant(Restaurant draft) {
+        Restaurant saved = validatedRestaurant(draft, true);
+        synchronized (restaurants) {
+            if (shouldUseDatabase()) {
+                transaction(conn -> {
+                    lockCreation(conn);
+                    if (saved.getId() == 0) saved.setId(allocateDatabaseId(conn, true));
+                    writeRestaurant(conn, saved, true);
+                    for (MenuItem item : saved.getMenu()) writeMenuItem(conn, saved.getId(), item, true);
+                });
+            } else {
+                if (saved.getId() == 0) saved.setId(nextMemoryId(true));
+                if (findById(saved.getId()) != null) throw new IllegalArgumentException("Restaurant ID already exists.");
+                for (MenuItem item : saved.getMenu()) {
+                    if (itemOwner(item.getId()) != null) throw new IllegalArgumentException("Menu item ID already exists.");
+                }
+            }
+            Restaurant cached = findById(saved.getId());
+            if (cached == null) restaurants.add(saved);
+            else restaurants.set(restaurants.indexOf(cached), saved);
+            return saved.copy();
+        }
+    }
+
+    private static Restaurant validatedRestaurant(Restaurant draft, boolean creation) {
+        if (draft == null) throw new IllegalArgumentException("Select a restaurant first.");
+        if (draft.getId() < 0 || (!creation && draft.getId() == 0))
+            throw new IllegalArgumentException("Restaurant ID must be positive.");
+        if (draft.getName() == null || draft.getName().isBlank())
+            throw new IllegalArgumentException("Restaurant name must not be blank.");
+        Restaurant saved = new Restaurant(draft.getId(), draft.getName(), draft.isOpen(), draft.getCategory(),
+                draft.getLatitude(), draft.getLongitude());
+        if (creation) {
+            java.util.Set<Integer> ids = new java.util.HashSet<>();
+            for (MenuItem item : draft.getMenu()) {
+                validateItem(item, false);
+                if (!ids.add(item.getId())) throw new IllegalArgumentException("Menu item ID already exists.");
+                saved.addMenuItem(copyItem(item));
+            }
+        }
+        return saved;
+    }
+
+    private int nextMemoryId(boolean restaurant) {
+        long max = 0;
+        for (Restaurant parent : restaurants) {
+            if (restaurant) max = Math.max(max, parent.getId());
+            else for (MenuItem item : parent.getMenu()) max = Math.max(max, item.getId());
+        }
+        if (max >= Integer.MAX_VALUE) throw new IllegalStateException("Catalogue ID space exhausted.");
+        return (int) (max + 1);
+    }
+
+    private static void lockCreation(Connection conn) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement("SELECT pg_advisory_xact_lock(731042, 1)")) {
+            stmt.executeQuery().close();
+        }
+    }
+
+    private static int allocateDatabaseId(Connection conn, boolean restaurant) throws SQLException {
+        String table = restaurant ? "restaurants" : "menu_items";
+        String column = restaurant ? "restaurant_id" : "item_id";
+        for (int attempt = 0; attempt < 1024; attempt++) {
+            long id;
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT nextval(pg_get_serial_sequence('" + table + "', '" + column + "'))");
+                 ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Catalogue sequence returned no value.");
+                id = rs.getLong(1);
+                if (rs.wasNull()) throw new SQLException("Catalogue sequence migration is required.");
+            }
+            if (id <= 0 || id > Integer.MAX_VALUE) throw new IllegalStateException("Catalogue ID space exhausted.");
+            try (PreparedStatement stmt = conn.prepareStatement("SELECT 1 FROM " + table + " WHERE " + column + " = ?")) {
+                stmt.setInt(1, (int) id);
+                try (ResultSet rs = stmt.executeQuery()) { if (!rs.next()) return (int) id; }
+            }
+        }
+        throw new IllegalStateException("Catalogue sequence overlaps existing IDs; maintenance is required.");
+    }
+
+    @FunctionalInterface private interface Write { void run(Connection conn) throws SQLException; }
+
+    private static void transaction(Write write) {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                write.run(conn);
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            if ("2200H".equals(failure.getSQLState()))
+                throw new IllegalStateException("Catalogue ID space exhausted.", failure);
+            throw new IllegalStateException("Failed to persist restaurant catalogue.", failure);
+        }
+    }
+
+    private static void writeRestaurant(Connection conn, Restaurant saved, boolean creation) throws SQLException {
+        String sql = creation
+                ? "INSERT INTO restaurants (restaurant_id, name, is_open, category, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?)"
+                : "UPDATE restaurants SET name = ?, is_open = ?, category = ?, latitude = ?, longitude = ? WHERE restaurant_id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            int start = creation ? 2 : 1;
+            if (creation) stmt.setInt(1, saved.getId());
+            stmt.setString(start, saved.getName());
+            stmt.setBoolean(start + 1, saved.isOpen());
+            stmt.setString(start + 2, saved.getCategory());
+            if (saved.getLatitude() == null) stmt.setNull(start + 3, Types.DOUBLE);
+            else stmt.setDouble(start + 3, saved.getLatitude());
+            if (saved.getLongitude() == null) stmt.setNull(start + 4, Types.DOUBLE);
+            else stmt.setDouble(start + 4, saved.getLongitude());
+            if (!creation) stmt.setInt(6, saved.getId());
+            int affected = stmt.executeUpdate();
+            if (!creation && affected == 0) throw new IllegalArgumentException("Restaurant not found.");
+            if (affected != 1) throw new SQLException("Restaurant write did not affect exactly one record.");
         }
     }
 }

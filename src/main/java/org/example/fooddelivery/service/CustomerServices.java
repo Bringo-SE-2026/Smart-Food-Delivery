@@ -285,4 +285,13 @@ public final class CustomerServices {
                 address,
                 new NormalPricingStrategy());
     }
+    public static boolean hasUsableRestaurantCoordinates(Restaurant restaurant) {
+        return restaurant != null
+                && restaurant.getLatitude() != null
+                && restaurant.getLongitude() != null
+                && Double.isFinite(restaurant.getLatitude())
+                && Double.isFinite(restaurant.getLongitude())
+                && restaurant.getLatitude() >= -90.0 && restaurant.getLatitude() <= 90.0
+                && restaurant.getLongitude() >= -180.0 && restaurant.getLongitude() <= 180.0;
+    }
 }
