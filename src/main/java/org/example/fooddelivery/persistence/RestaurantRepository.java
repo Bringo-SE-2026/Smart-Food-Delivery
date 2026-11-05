@@ -49,6 +49,11 @@ public class RestaurantRepository {
     public List<Restaurant> getAllRestaurants() {
         return restaurants;
     }
+    public List<Restaurant> snapshotRestaurants() {
+        synchronized (restaurants) {
+            return restaurants.stream().map(Restaurant::copy).toList();
+        }
+    }
 
     public void syncFromDatabase() {
         if (!shouldUseDatabase()) return;
