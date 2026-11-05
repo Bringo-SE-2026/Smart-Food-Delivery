@@ -42,13 +42,13 @@ public final class ManagerServices {
         this.orderRepository.syncFromDatabase();
 
         this.restaurantService = new RestaurantService(restaurantRepository);
-        this.orderService = new OrderService(orderRepository);
+        this.orderService = new OrderService(orderRepository, driverRepository);
         this.deliveryService = new DeliveryService(driverRepository, new NearestDriverStrategy());
         this.paymentService = new PaymentService(orderRepository);
 
-        CustomerNotifier customerNotifier = new CustomerNotifier();
-        RestaurantNotifier restaurantNotifier = new RestaurantNotifier();
-        DriverNotifier driverNotifier = new DriverNotifier();
+        CustomerNotifier customerNotifier = new CustomerNotifier(orderRepository.notifications());
+        RestaurantNotifier restaurantNotifier = new RestaurantNotifier(orderRepository.notifications());
+        DriverNotifier driverNotifier = new DriverNotifier(orderRepository.notifications());
 
         this.orderService.addObserver(customerNotifier);
         this.orderService.addObserver(restaurantNotifier);
@@ -107,6 +107,10 @@ public final class ManagerServices {
     }
 
     public Order advanceOrderStatus(User manager, int orderId, OrderStatus nextStatus) {
+        synchronized (DriverRepository.class) { return advanceOrderStatusLocked(manager, orderId, nextStatus); }
+    }
+
+    private Order advanceOrderStatusLocked(User manager, int orderId, OrderStatus nextStatus) {
         requireManager(manager);
         orderRepository.syncFromDatabase();
         Order current = orderRepository.findById(orderId);
@@ -120,26 +124,26 @@ public final class ManagerServices {
             throw new IllegalStateException("Record cash payment before marking the order as Delivered.");
         }
         Order updated = orderService.updateOrderStatus(orderId, nextStatus);
-        if ((nextStatus == OrderStatus.DELIVERED || nextStatus == OrderStatus.CANCELLED)
-                && updated.getDriver() != null) {
-            updated.getDriver().setAvailable(true);
-            driverRepository.saveDriver(updated.getDriver());
-        }
         return updated;
     }
 
     public Order cancelOrder(User manager, int orderId) {
+        synchronized (DriverRepository.class) { return cancelOrderLocked(manager, orderId); }
+    }
+
+    private Order cancelOrderLocked(User manager, int orderId) {
         requireManager(manager);
         orderRepository.syncFromDatabase();
         Order cancelled = orderService.cancelOrder(orderId);
-        if (cancelled.getDriver() != null) {
-            cancelled.getDriver().setAvailable(true);
-            driverRepository.saveDriver(cancelled.getDriver());
-        }
         return cancelled;
     }
 
     public Order applyDynamicPricing(
+            User manager, int orderId, double distance, PricingStrategy strategy) {
+        synchronized (DriverRepository.class) { return applyDynamicPricingLocked(manager, orderId, distance, strategy); }
+    }
+
+    private Order applyDynamicPricingLocked(
             User manager, int orderId, double distance, PricingStrategy strategy) {
         requireManager(manager);
         orderRepository.syncFromDatabase();
@@ -149,33 +153,63 @@ public final class ManagerServices {
 
     public Order assignDriver(User manager, int orderId, DriverSelectionStrategy strategy) {
         requireManager(manager);
+        synchronized (DriverRepository.class) {
+            orderRepository.syncFromDatabase();
+            driverRepository.syncFromDatabase();
+            Order order = orderRepository.findById(orderId);
+            if (order == null) {
+                throw new NoSuchElementException("Order not found with ID: " + orderId);
+            }
+            Driver selected = deliveryService.selectEligibleDriver(order, strategy);
+            Driver busyDriver = DriverRepository.copyDriver(selected);
+            busyDriver.setAvailable(false);
+            Order updatedCopy = order.copy();
+            updatedCopy.setDriver(busyDriver);
 
-        orderRepository.syncFromDatabase();
-        driverRepository.syncFromDatabase();
+            if (orderRepository.isTransactionalWith(driverRepository)) {
+                orderRepository.assignDriverAtomically(updatedCopy, busyDriver, driverRepository);
+            } else {
+                driverRepository.saveDriver(busyDriver);
+                try {
+                    orderRepository.saveOrder(updatedCopy);
+                } catch (RuntimeException ex) {
+                    Driver rollbackDriver = DriverRepository.copyDriver(selected);
+                    rollbackDriver.setAvailable(true);
+                    try {
+                        driverRepository.saveDriver(rollbackDriver);
+                        selected.setAvailable(true);
+                        Driver canonical = driverRepository.findById(selected.getDriverID());
+                        if (canonical != null) {
+                            canonical.setAvailable(true);
+                        }
+                    } catch (RuntimeException rollbackEx) {
+                        selected.setAvailable(false);
+                        Driver canonical = driverRepository.findById(selected.getDriverID());
+                        if (canonical != null) {
+                            canonical.setAvailable(false);
+                        }
+                        ex.addSuppressed(rollbackEx);
+                    }
+                    throw ex;
+                }
+            }
 
-        Order order = orderRepository.findById(orderId);
-
-        if (order == null) {
-            throw new NoSuchElementException("Order not found with ID: " + orderId);
+            selected.setAvailable(false);
+            Driver canonical = driverRepository.findById(selected.getDriverID());
+            if (canonical != null) {
+                canonical.setAvailable(false);
+            }
+            if (order.getDriver() == null) order.setDriver(busyDriver);
+            deliveryService.notifyDriverAssigned(order);
+            return order;
         }
-
-        Order workingCopy = order.copy();
-
-        DeliveryService selector = new DeliveryService(driverRepository, strategy);
-        selector.assignDriver(workingCopy);
-
-        Driver selectedDriver = workingCopy.getDriver();
-
-        driverRepository.saveDriver(selectedDriver);
-        orderRepository.saveOrder(workingCopy);
-
-        order.setDriver(selectedDriver);
-        deliveryService.setDriverSelectionStrategy(strategy);
-
-        return order;
     }
 
     public Order recordCashPayment(User manager, int orderId, double amountPaid) {
+        synchronized (DriverRepository.class) { return recordCashPaymentLocked(manager, orderId, amountPaid); }
+    }
+
+    private Order recordCashPaymentLocked(User manager, int orderId, double amountPaid) {
         requireManager(manager);
         orderRepository.syncFromDatabase();
         paymentService.processCashPayment(orderId, amountPaid);

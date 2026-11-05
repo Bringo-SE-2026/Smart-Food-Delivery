@@ -26,6 +26,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -37,12 +39,21 @@ public class OrderRepository implements OrderStorage {
     private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Order> orderList;
     private final boolean shared;
+    private final NotificationOutbox notificationOutbox;
+    private final NotificationRepository notifications;
+    private final CopyOnWriteArrayList<DurableOrderObserver> notificationObservers = new CopyOnWriteArrayList<>();
     private static long sharedNextId = 1;
     private long nextId = 1;
 
     public OrderRepository() { this(true); }
 
     public OrderRepository(boolean useShared) {
+        this(useShared, useShared ? NotificationOutbox.shared() : NotificationOutbox.isolated());
+    }
+
+    public OrderRepository(boolean useShared, NotificationOutbox notificationOutbox) {
+        this.notificationOutbox = java.util.Objects.requireNonNull(notificationOutbox);
+        this.notifications = useShared ? NotificationRepository.shared() : new NotificationRepository(true);
         this.shared = useShared;
         orderList = useShared ? sharedOrders : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
@@ -60,6 +71,12 @@ public class OrderRepository implements OrderStorage {
             orderList.add(order);
         }
     }
+    public NotificationRepository notifications() { return notifications; }
+
+    public void addNotificationObserver(DurableOrderObserver observer) {
+        notificationObservers.addIfAbsent(java.util.Objects.requireNonNull(observer));
+    }
+
     boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
     }
@@ -248,8 +265,11 @@ public class OrderRepository implements OrderStorage {
             if (findById(order.getOrderID()) != null) {
                 throw new IllegalStateException("Duplicate new order ID: " + order.getOrderID());
             }
-            if (shouldUseDatabase()) saveOrderToDatabase(order, true);
+            NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
+            boolean database = shouldUseDatabase();
+            if (database) saveOrderToDatabase(order, true, intents);
             orderList.add(order);
+            if (!database) notificationOutbox.committedInMemory(intents);
         }
     }
 
@@ -257,6 +277,8 @@ public class OrderRepository implements OrderStorage {
         synchronized (sharedOrders) {
             sharedOrders.clear();
             sharedNextId = 1;
+            NotificationOutbox.shared().clearMemory();
+            NotificationRepository.resetSharedStorage();
         }
     }
 
@@ -264,17 +286,20 @@ public class OrderRepository implements OrderStorage {
     public void saveOrder(Order order) {
         if (order == null) return;
 
-        if (DatabaseConnection.isConfigured()) saveOrderToDatabase(order, false);
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
+        boolean database = shouldUseDatabase();
+        if (database) saveOrderToDatabase(order, false, intents);
+        cacheOrderInMemory(order);
+        if (!database) notificationOutbox.committedInMemory(intents);
+    }
 
+    private void cacheOrderInMemory(Order order) {
         synchronized (orderList) {
             for (Order existing : orderList) {
                 if (existing.getOrderID() == order.getOrderID()) {
                     if (existing != order && existing.getOrderStatus() != OrderStatus.CANCELLED
                             && existing.getOrderStatus() != OrderStatus.DELIVERED) {
-                        existing.setDriver(order.getDriver());
-                        existing.setFinalPrice(order.getFinalPrice());
-                        existing.setPaid(order.isPaid());
-                        existing.setOrderStatus(order.getOrderStatus());
+                        existing.applyStateFrom(order);
                     }
                     return;
                 }
@@ -283,7 +308,92 @@ public class OrderRepository implements OrderStorage {
         }
     }
 
-    private void saveOrderToDatabase(Order order, boolean insertOnly) {
+    public boolean isTransactionalWith(DriverRepository drivers) {
+        return shouldUseDatabase() && drivers != null && drivers.shouldUseDatabase()
+                && getClass() == OrderRepository.class && drivers.getClass() == DriverRepository.class;
+    }
+
+    public void assignDriverAtomically(Order updated, Driver driver, DriverRepository drivers) {
+        updated.validateStatusTransition(updated.getOrderStatus());
+        if (updated.getDriver() == null || updated.getDriver().getDriverID() != driver.getDriverID()) {
+            throw new IllegalArgumentException("Order and driver assignment must match.");
+        }
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(updated, notificationObservers);
+        synchronized (DriverRepository.class) {
+            try (Connection conn = DatabaseConnection.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    if (drivers.executeDriverUpsertOnConnection(conn, driver, true) != 1)
+                        throw new IllegalStateException("No eligible drivers available: selected driver was concurrently reserved.");
+                    try (PreparedStatement stmt = conn.prepareStatement(
+                            "UPDATE orders SET driver_id = ? WHERE order_id = ? AND driver_id IS NULL "
+                                    + "AND order_status NOT IN ('DELIVERED', 'CANCELLED')")) {
+                        stmt.setInt(1, driver.getDriverID());
+                        stmt.setInt(2, updated.getOrderID());
+                        if (stmt.executeUpdate() != 1)
+                            throw new IllegalStateException("Order is no longer eligible for driver assignment.");
+                    }
+                    notificationOutbox.enqueue(conn, intents);
+                    conn.commit();
+                } catch (SQLException | RuntimeException failure) {
+                    try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                    throw failure;
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException("Could not persist driver assignment.", failure);
+            }
+            drivers.cacheDriverInMemory(driver);
+            Order cached = findById(updated.getOrderID());
+            if (cached != null && cached.getOrderStatus() != OrderStatus.DELIVERED
+                    && cached.getOrderStatus() != OrderStatus.CANCELLED) cached.setDriver(driver);
+        }
+    }
+
+    private void saveOrderToDatabase(Order order, boolean insertOnly, NotificationOutbox.Batch intents) {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                executeOrderOnConnection(conn, order, insertOnly);
+                notificationOutbox.enqueue(conn, intents);
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Could not save the order. No changes were committed.", failure);
+        }
+    }
+
+    public void releaseDriverAtomically(Order order, Driver driver, DriverRepository drivers) {
+        if (!isTransactionalWith(drivers) || driver == null || !driver.isAvailable()
+                || order.getDriver() == null || order.getDriver().getDriverID() != driver.getDriverID()
+                || (order.getOrderStatus() != OrderStatus.DELIVERED && order.getOrderStatus() != OrderStatus.CANCELLED)) {
+            throw new IllegalArgumentException("A terminal order and its released driver must match.");
+        }
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
+        synchronized (DriverRepository.class) {
+            try (Connection conn = DatabaseConnection.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    if (drivers.executeDriverUpsertOnConnection(conn, driver, false) != 1)
+                        throw new SQLException("Driver release did not update one row.");
+                    executeOrderOnConnection(conn, order, false);
+                    notificationOutbox.enqueue(conn, intents);
+                    conn.commit();
+                } catch (SQLException | RuntimeException failure) {
+                    try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                    throw failure;
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException("Could not persist driver release.", failure);
+            }
+            drivers.cacheDriverInMemory(driver);
+            cacheOrderInMemory(order);
+        }
+    }
+
+    private void executeOrderOnConnection(Connection conn, Order order, boolean insertOnly) throws SQLException {
         String orderType = "STANDARD";
         Timestamp scheduledTime = null;
         if (order instanceof ExpressOrder) {
@@ -302,73 +412,59 @@ public class OrderRepository implements OrderStorage {
                 "driver_id = EXCLUDED.driver_id, final_price = EXCLUDED.final_price, " +
                 "order_status = EXCLUDED.order_status, is_paid = EXCLUDED.is_paid");
 
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-
-                try (PreparedStatement stmt = conn.prepareStatement(upsertOrderSql)) {
-                    stmt.setInt(1, order.getOrderID());
-                    stmt.setString(2, order.getCustomer() != null ? order.getCustomer().getUsername() : null);
-                    if (order.getRestaurant() != null) {
-                        stmt.setInt(3, order.getRestaurant().getId());
-                    } else {
-                        stmt.setNull(3, Types.INTEGER);
-                    }
-                    if (order.getDriver() != null) {
-                        stmt.setInt(4, order.getDriver().getDriverID());
-                    } else {
-                        stmt.setNull(4, Types.INTEGER);
-                    }
-                    stmt.setString(5, orderType);
-                    stmt.setDouble(6, order.getTotalPrice());
-                    stmt.setDouble(7, order.getFinalPrice());
-                    stmt.setDouble(8, order.getDeliveryDistance());
-                    stmt.setString(9, order.getDeliveryAddress());
-                    stmt.setString(10, order.getOrderStatus() != null ? order.getOrderStatus().name() : OrderStatus.PENDING.name());
-                    stmt.setBoolean(11, order.isPaid());
-                    if (scheduledTime != null) {
-                        stmt.setTimestamp(12, scheduledTime);
-                    } else {
-                        stmt.setNull(12, Types.TIMESTAMP);
-                    }
-                    if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
-                    else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
-                    int written = stmt.executeUpdate();
-                    if (insertOnly && written != 1) throw new SQLException("Order insertion did not create one row.");
-                }
-
-                if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
-                    if (!insertOnly) {
-                        try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
-                            delStmt.setInt(1, order.getOrderID());
-                            delStmt.executeUpdate();
-                        }
-                    }
-
-                    String insertItemSql = "INSERT INTO order_items (order_id, item_id, item_name, item_price, quantity) VALUES (?, ?, ?, ?, ?)";
-                    try (PreparedStatement itemStmt = conn.prepareStatement(insertItemSql)) {
-                        for (OrderItem item : order.getOrderItemList()) {
-                            if (item.getMenuItem() != null) {
-                                itemStmt.setInt(1, order.getOrderID());
-                                itemStmt.setInt(2, item.getMenuItem().getId());
-                                itemStmt.setString(3, item.getMenuItem().getName());
-                                itemStmt.setDouble(4, item.getMenuItem().getPrice());
-                                itemStmt.setInt(5, item.getQuantity());
-                                itemStmt.addBatch();
-                            }
-                        }
-                        itemStmt.executeBatch();
-                    }
-                }
-                conn.commit();
-            } catch (SQLException | RuntimeException txEx) {
-                try { conn.rollback(); } catch (SQLException rollback) { txEx.addSuppressed(rollback); }
-                throw txEx;
-            } finally {
-                conn.setAutoCommit(true);
+        try (PreparedStatement stmt = conn.prepareStatement(upsertOrderSql)) {
+            stmt.setInt(1, order.getOrderID());
+            stmt.setString(2, order.getCustomer() != null ? order.getCustomer().getUsername() : null);
+            if (order.getRestaurant() != null) {
+                stmt.setInt(3, order.getRestaurant().getId());
+            } else {
+                stmt.setNull(3, Types.INTEGER);
             }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not save the order. No changes were committed.", e);
+            if (order.getDriver() != null) {
+                stmt.setInt(4, order.getDriver().getDriverID());
+            } else {
+                stmt.setNull(4, Types.INTEGER);
+            }
+            stmt.setString(5, orderType);
+            stmt.setDouble(6, order.getTotalPrice());
+            stmt.setDouble(7, order.getFinalPrice());
+            stmt.setDouble(8, order.getDeliveryDistance());
+            stmt.setString(9, order.getDeliveryAddress());
+            stmt.setString(10, order.getOrderStatus() != null ? order.getOrderStatus().name() : OrderStatus.PENDING.name());
+            stmt.setBoolean(11, order.isPaid());
+            if (scheduledTime != null) {
+                stmt.setTimestamp(12, scheduledTime);
+            } else {
+                stmt.setNull(12, Types.TIMESTAMP);
+            }
+            if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
+            else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
+            int written = stmt.executeUpdate();
+            if (insertOnly && written != 1) throw new SQLException("Order insertion did not create one row.");
+        }
+
+        if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
+            if (!insertOnly) {
+                try (PreparedStatement delStmt = conn.prepareStatement("DELETE FROM order_items WHERE order_id = ?")) {
+                    delStmt.setInt(1, order.getOrderID());
+                    delStmt.executeUpdate();
+                }
+            }
+
+            String insertItemSql = "INSERT INTO order_items (order_id, item_id, item_name, item_price, quantity) VALUES (?, ?, ?, ?, ?)";
+            try (PreparedStatement itemStmt = conn.prepareStatement(insertItemSql)) {
+                for (OrderItem item : order.getOrderItemList()) {
+                    if (item.getMenuItem() != null) {
+                        itemStmt.setInt(1, order.getOrderID());
+                        itemStmt.setInt(2, item.getMenuItem().getId());
+                        itemStmt.setString(3, item.getMenuItem().getName());
+                        itemStmt.setDouble(4, item.getMenuItem().getPrice());
+                        itemStmt.setInt(5, item.getQuantity());
+                        itemStmt.addBatch();
+                    }
+                }
+                itemStmt.executeBatch();
+            }
         }
     }
 

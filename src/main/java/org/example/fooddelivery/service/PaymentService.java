@@ -2,6 +2,7 @@ package org.example.fooddelivery.service;
 import java.util.NoSuchElementException;
 import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.persistence.OrderStorage;
+import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.domain.OrderStatus;
 
 public class PaymentService {
@@ -11,6 +12,11 @@ public class PaymentService {
         this.orderStorage = orderStorage;
     }
     public void processCashPayment(int orderId, double amountPaid)
+    {
+        synchronized (DriverRepository.class) { processCashPaymentLocked(orderId, amountPaid); }
+    }
+
+    private void processCashPaymentLocked(int orderId, double amountPaid)
     {
         Order order= orderStorage.findById(orderId);
         if(order ==null)

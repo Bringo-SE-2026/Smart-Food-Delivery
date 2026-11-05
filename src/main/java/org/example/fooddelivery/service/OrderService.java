@@ -2,6 +2,9 @@ package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderStorage;
+import org.example.fooddelivery.persistence.OrderRepository;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
+import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
 import org.example.fooddelivery.service.strategy.ExpressPricingStrategy;
 import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
@@ -15,18 +18,28 @@ import java.util.NoSuchElementException;
 
 public class OrderService {
     private final OrderStorage orderRepository;
+    private final DriverRepository driverRepository;
     private final List<OrderObserver> observers = new ArrayList<>();
 
     public OrderService(OrderStorage orderRepository) {
+        this(orderRepository, null);
+    }
+
+    public OrderService(OrderStorage orderRepository, DriverRepository driverRepository) {
         this.orderRepository = orderRepository;
+        this.driverRepository = driverRepository;
     }
 
     public void addObserver(OrderObserver observer) {
+        if (observer == null) return;
         this.observers.add(observer);
+        if (observer instanceof DurableOrderObserver durable && orderRepository instanceof OrderRepository repository)
+            repository.addNotificationObserver(durable);
     }
 
     private void notifyObservers(Order order) {
         for (OrderObserver observer : observers) {
+            if (observer instanceof DurableOrderObserver && orderRepository instanceof OrderRepository) continue;
             try {
                 observer.update(order);
             } catch (RuntimeException exception) {
@@ -204,6 +217,10 @@ public class OrderService {
     }
 
     public Order cancelOrder(int orderId) {
+        synchronized (DriverRepository.class) { return cancelOrderLocked(orderId); }
+    }
+
+    private Order cancelOrderLocked(int orderId) {
         Order order = orderRepository.findById(orderId);
 
         if (order == null) {
@@ -215,18 +232,14 @@ public class OrderService {
             throw new IllegalStateException("Cannot cancel order: Order is already in '" + order.getOrderStatus() + "' state.");
         }
 
-        Order updated = order.copy();
-        updated.setOrderStatus(OrderStatus.CANCELLED);
-        orderRepository.saveOrder(updated);
-        if (order.getDriver() != null) order.getDriver().setAvailable(true);
-        if (order.getOrderStatus() != OrderStatus.CANCELLED) order.applyStateFrom(updated);
-
-        notifyObservers(order);
-
-        return order;
+        return transitionOrderWithDriverRelease(order, OrderStatus.CANCELLED);
     }
 
     public Order updateOrderStatus(int orderId, OrderStatus newStatus) {
+        synchronized (DriverRepository.class) { return updateOrderStatusLocked(orderId, newStatus); }
+    }
+
+    private Order updateOrderStatusLocked(int orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId);
         if (order == null) {
             throw new NoSuchElementException("Order with ID " + orderId + " not found.");
@@ -236,12 +249,12 @@ public class OrderService {
 
         order.validateStatusTransition(newStatus);
         if (currentStatus == newStatus) return order;
+        if (newStatus == OrderStatus.CANCELLED || newStatus == OrderStatus.DELIVERED)
+            return transitionOrderWithDriverRelease(order, newStatus);
 
         Order updated =order.copy();
         updated.setOrderStatus(newStatus);
         orderRepository.saveOrder(updated);
-        if (newStatus == OrderStatus.CANCELLED && order.getDriver() != null)
-            order.getDriver().setAvailable(true);
         if (order.getOrderStatus() != newStatus) order.applyStateFrom(updated);
 
         notifyObservers(order);
@@ -249,7 +262,79 @@ public class OrderService {
         return order;
     }
 
+    private Order transitionOrderWithDriverRelease(Order order, OrderStatus targetStatus) {
+        Order updatedCopy = order.copy();
+
+        Driver assignedDriver = order.getDriver();
+        Driver canonicalDriver = (assignedDriver != null && driverRepository != null)
+                ? driverRepository.findById(assignedDriver.getDriverID())
+                : null;
+        boolean prevAssignedAvailable = assignedDriver != null && assignedDriver.isAvailable();
+        boolean prevCanonicalAvailable = canonicalDriver != null && canonicalDriver.isAvailable();
+
+        if (assignedDriver != null) {
+            Driver releasedDriver = DriverRepository.copyDriver(assignedDriver);
+            releasedDriver.setAvailable(true);
+            updatedCopy.setDriver(releasedDriver);
+            updatedCopy.setOrderStatus(targetStatus);
+
+            if (orderRepository instanceof OrderRepository orderRepo
+                    && orderRepo.isTransactionalWith(driverRepository)) {
+                orderRepo.releaseDriverAtomically(updatedCopy, releasedDriver, driverRepository);
+            } else {
+                if (driverRepository != null) {
+                    driverRepository.saveDriver(releasedDriver);
+                }
+                try {
+                    orderRepository.saveOrder(updatedCopy);
+                } catch (RuntimeException ex) {
+                    if (driverRepository != null) {
+                        Driver restoreDriver = DriverRepository.copyDriver(assignedDriver);
+                        restoreDriver.setAvailable(prevAssignedAvailable);
+                        try {
+                            driverRepository.saveDriver(restoreDriver);
+                            assignedDriver.setAvailable(prevAssignedAvailable);
+                            if (canonicalDriver != null) {
+                                canonicalDriver.setAvailable(prevCanonicalAvailable);
+                            }
+                        } catch (RuntimeException rollbackEx) {
+                            assignedDriver.setAvailable(true);
+                            if (canonicalDriver != null) {
+                                canonicalDriver.setAvailable(true);
+                            }
+                            ex.addSuppressed(rollbackEx);
+                        }
+                    } else {
+                        assignedDriver.setAvailable(prevAssignedAvailable);
+                    }
+                    throw ex;
+                }
+            }
+
+            assignedDriver.setAvailable(true);
+            if (canonicalDriver != null) {
+                canonicalDriver.setAvailable(true);
+            }
+            if (order.getOrderStatus() != targetStatus) {
+                order.applyStateFrom(updatedCopy);
+            }
+        } else {
+            updatedCopy.setOrderStatus(targetStatus);
+            orderRepository.saveOrder(updatedCopy);
+            if (order.getOrderStatus() != targetStatus) {
+                order.applyStateFrom(updatedCopy);
+            }
+        }
+
+        notifyObservers(order);
+        return order;
+    }
+
     public double calculateOrderTotal(int orderId, double distance, PricingStrategy strategy) {
+        synchronized (DriverRepository.class) { return calculateOrderTotalLocked(orderId, distance, strategy); }
+    }
+
+    private double calculateOrderTotalLocked(int orderId, double distance, PricingStrategy strategy) {
         Order order = orderRepository.findById(orderId);
         if (order == null) {
             throw new NoSuchElementException("Order not found with ID: " + orderId);

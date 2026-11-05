@@ -2,8 +2,10 @@ package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.Driver;
 import org.example.fooddelivery.domain.Order;
+import org.example.fooddelivery.domain.OrderStatus;
 import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
 import org.example.fooddelivery.service.strategy.DriverSelectionStrategy;
 
 import java.util.ArrayList;
@@ -25,33 +27,61 @@ public class DeliveryService {
         }
     }
 
-    private void notifyObservers(Order order) {
+    private void notifyObservers(Order order, boolean persisted) {
         for (OrderObserver observer : observers) {
-            observer.update(order);
+            if (persisted && observer instanceof DurableOrderObserver) continue;
+            try { observer.update(order); }
+            catch (RuntimeException failure) {
+                java.util.logging.Logger.getLogger(DeliveryService.class.getName())
+                        .log(java.util.logging.Level.WARNING, "Driver notification failed ({0})", failure.getClass().getName());
+            }
         }
     }
 
     public void assignDriver(Order order) {
-        if (order == null) {
-            throw new IllegalArgumentException("Order cannot be null");
+        synchronized (DriverRepository.class) {
+            Driver driver = selectEligibleDriver(order, this.driverSelectionStrategy);
+            order.setDriver(driver);
+            driver.setAvailable(false);
+            notifyObservers(order, false);
         }
-        if (order.getDriver() != null) {
-            throw new IllegalStateException("Order already has a driver");
-        }
-        List<Driver> eligibleDrivers = new ArrayList<>();
-        for (Driver driver : driverRepository.getAllDrivers()) {
-            if (driver.isAvailable() && driver.canDeliver(order)) {
-                eligibleDrivers.add(driver);
-            }
-        }
-        Driver driver = driverSelectionStrategy.selectDriver(eligibleDrivers);
-        if (driver == null) {
-            throw new IllegalStateException("No eligible drivers available");
-        }
-        driver.setAvailable(false);
-        order.setDriver(driver);
+    }
 
-        notifyObservers(order);
+    public Driver selectEligibleDriver(Order order, DriverSelectionStrategy strategyOverride) {
+        synchronized (DriverRepository.class) {
+            if (order == null) {
+                throw new IllegalArgumentException("Order cannot be null");
+            }
+            if (order.getOrderStatus() == OrderStatus.DELIVERED || order.getOrderStatus() == OrderStatus.CANCELLED) {
+                throw new IllegalStateException("Cannot assign driver to a delivered or cancelled order");
+            }
+            if (order.getDriver() != null) {
+                throw new IllegalStateException("Order already has a driver");
+            }
+            DriverSelectionStrategy effectiveStrategy =
+                    strategyOverride != null ? strategyOverride : this.driverSelectionStrategy;
+            if (effectiveStrategy == null) {
+                throw new IllegalStateException("No driver selection strategy configured");
+            }
+            if (strategyOverride != null) {
+                this.driverSelectionStrategy = strategyOverride;
+            }
+            List<Driver> eligibleDrivers = new ArrayList<>();
+            for (Driver driver : driverRepository.getAllDrivers()) {
+                if (driver != null && driver.isAvailable() && driver.canDeliver(order)) {
+                    eligibleDrivers.add(driver);
+                }
+            }
+            Driver driver = effectiveStrategy.selectDriver(eligibleDrivers);
+            if (driver == null) {
+                throw new IllegalStateException("No eligible drivers available");
+            }
+            return driver;
+        }
+    }
+
+    public void notifyDriverAssigned(Order order) {
+        notifyObservers(order, true);
     }
 
     public void setDriverSelectionStrategy(DriverSelectionStrategy driverSelectionStrategy) {
