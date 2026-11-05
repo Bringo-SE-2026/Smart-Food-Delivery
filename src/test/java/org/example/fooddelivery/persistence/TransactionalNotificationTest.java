@@ -118,6 +118,17 @@ class TransactionalNotificationTest {
         assertEquals(1, arbitrary.get(), "Dispatch must not replay arbitrary observers");
     }
 
+    @Test void failedOrderInsertionQueuesNothingAndCannotBeDispatched() {
+        Order existing = create(0);
+        int initial = messages().size();
+        Order duplicate = new StandardOrder(existing.getOrderID(), customer, restaurants.findById(1), List.of(), 99, 3, "Nablus");
+        assertThrows(IllegalStateException.class, () -> orders.insertOrder(duplicate));
+        assertSame(existing, orders.findById(existing.getOrderID()));
+        assertEquals(initial, messages().size());
+        assertEquals(0, outbox.pendingMemoryCount());
+        assertEquals(0, outbox.dispatchBatch(32));
+    }
+
     @Test void statusCancellationAndPersistedAssignmentUseTheSameCapturedObserverPath() {
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         managers.orders().addObserver(new CustomerNotifier(inbox));
@@ -138,6 +149,34 @@ class TransactionalNotificationTest {
         assertTrue(drivers.findById(secondDriverId).isAvailable());
         assertTrue(messages().stream().anyMatch(n -> n.id().equals("customer:outboxcustomer/" + pending.getOrderID()
                 + "/CANCELLED/" + secondDriverId)));
+    }
+
+    @Test void dispatchFailureAfterPersistedAssignmentDoesNotReleaseDriver() {
+        ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
+        managers.orders().addObserver(new CustomerNotifier(inbox));
+        Order order = create(0);
+        doThrow(new IllegalStateException("Offline")).when(inbox).deliverInMemory(any());
+        assertDoesNotThrow(() -> managers.assignDriver(manager, order.getOrderID(), new NearestDriverStrategy()));
+        int driverId = order.getDriver().getDriverID();
+        assertFalse(drivers.findById(driverId).isAvailable());
+        assertEquals(1, outbox.pendingMemoryCount());
+        doCallRealMethod().when(inbox).deliverInMemory(any());
+        clock.advance(1);
+        outbox.dispatchBatch(32);
+        assertFalse(drivers.findById(driverId).isAvailable());
+        assertEquals(2, messages().size());
+    }
+
+    @Test
+    void testSharedOrderStorageResetClearsSharedOutbox() {
+        doThrow(new IllegalStateException("Offline")).when(inbox).deliverInMemory(any());
+
+        NotificationOutbox shared = NotificationOutbox.shared();
+        shared.committedInMemory(shared.prepare(new StandardOrder(700, customer, restaurants.findById(1), List.of(), 20, 3, "Nablus"),
+                List.of(new CustomerNotifier(inbox))));
+        assertEquals(1, shared.pendingMemoryCount());
+        OrderRepository.resetSharedStorage();
+        assertEquals(0, shared.pendingMemoryCount());
     }
 
     // These JDBC mocks verify transaction boundaries and SQL, not real PostgreSQL durability/concurrency.
@@ -206,6 +245,31 @@ class TransactionalNotificationTest {
         assertEquals(0, observers.get());
     }
 
+    @Test void mockedJdbcLaterIntentFailureRollsBackPreviouslyInsertedIntentAndOrder() throws Exception {
+        service.addObserver(new RestaurantNotifier(inbox));
+        OrderJdbc jdbc = new OrderJdbc();
+        when(jdbc.intent.executeUpdate()).thenReturn(1).thenThrow(new SQLException("Second recipient failed"));
+        assertThrows(IllegalStateException.class, () -> create(0));
+        verify(jdbc.intent, times(2)).executeUpdate();
+        verify(jdbc.conn).rollback();
+        verify(jdbc.conn, never()).commit();
+        assertEquals(1, orders.getAllOrders().size());
+        assertTrue(messages().isEmpty());
+        assertEquals(0, outbox.pendingMemoryCount());
+    }
+
+    @Test void mockedJdbcRuntimeIntentFailureAlsoRollsBackInsteadOfCommittingDuringCleanup() throws Exception {
+        OrderJdbc jdbc = new OrderJdbc();
+        when(jdbc.intent.executeUpdate()).thenThrow(new IllegalStateException("Driver wrapper failed"));
+        assertThrows(IllegalStateException.class, () -> create(0));
+        InOrder transaction = inOrder(jdbc.conn);
+        transaction.verify(jdbc.conn).rollback();
+        verify(jdbc.conn, never()).setAutoCommit(true);
+        verify(jdbc.conn, never()).commit();
+        assertEquals(1, orders.getAllOrders().size());
+        assertTrue(messages().isEmpty());
+    }
+
     @Test void mockedJdbcReleaseIntentFailureKeepsDriverBusyAndOrderOutForDelivery() throws Exception {
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         Order target = create(0);
@@ -228,6 +292,16 @@ class TransactionalNotificationTest {
         assertFalse(target.getDriver().isAvailable());
         assertFalse(drivers.findById(driverId).isAvailable());
         assertEquals(notificationCount, messages().size());
+    }
+
+    @Test void mockedJdbcOrderFailureNeverAttemptsToEnqueueOrDeliver() throws Exception {
+        OrderJdbc jdbc = new OrderJdbc();
+        when(jdbc.order.executeUpdate()).thenThrow(new SQLException("Order write failed"));
+        assertThrows(IllegalStateException.class, () -> create(0));
+        verify(jdbc.intent, never()).executeUpdate();
+        verify(jdbc.conn).rollback();
+        verify(jdbc.conn, never()).commit();
+        assertTrue(messages().isEmpty());
     }
 
     @Test void mockedJdbcAssignmentKeepsDriverFirstThenOrderThenIntentsAndRollsBackAllOnIntentFailure() throws Exception {
@@ -265,6 +339,93 @@ class TransactionalNotificationTest {
         service.updateOrderStatus(target.getOrderID(), OrderStatus.DELIVERED);
         verify(jdbc.intent, atLeastOnce()).setString(1, "customer:outboxcustomer/" + target.getOrderID() + "/DELIVERED/none");
         verify(jdbc.conn, never()).prepareStatement(startsWith("INSERT INTO notifications "));
+    }
+
+    @Test
+    void testOrderCommitFailureKeepsCacheInboxAndArbitraryObserversUnchanged() throws Exception {
+        OrderJdbc jdbc = new OrderJdbc();
+        SQLException commitFailure = new SQLException("Commit unavailable");
+        doThrow(commitFailure).when(jdbc.conn).commit();
+        OrderObserver observer = mock(OrderObserver.class);
+        service.addObserver(observer);
+        List<Order> before = orders.getAllOrders();
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> create(0));
+
+        assertSame(commitFailure, failure.getCause());
+        verify(jdbc.intent).executeUpdate();
+        verify(jdbc.conn).rollback();
+        verify(jdbc.conn, never()).setAutoCommit(true);
+        verifyNoInteractions(observer);
+        assertEquals(before, orders.getAllOrders());
+        assertEquals(0, outbox.pendingMemoryCount());
+        assertTrue(messages().isEmpty());
+    }
+
+    @Test
+    void testFailedRollbackCannotImplicitlyCommitOrderAndIntentsDuringCleanup() throws Exception {
+        OrderJdbc jdbc = new OrderJdbc();
+        SQLException writeFailure = new SQLException("Intent unavailable");
+        SQLException rollbackFailure = new SQLException("Rollback unavailable");
+        when(jdbc.intent.executeUpdate()).thenThrow(writeFailure);
+        doThrow(rollbackFailure).when(jdbc.conn).rollback();
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> create(0));
+
+        assertSame(writeFailure, failure.getCause());
+        assertArrayEquals(new Throwable[]{rollbackFailure}, writeFailure.getSuppressed());
+        verify(jdbc.conn, never()).setAutoCommit(true);
+        verify(jdbc.conn, never()).commit();
+        assertEquals(1, orders.getAllOrders().size());
+        assertTrue(messages().isEmpty());
+    }
+
+    @Test
+    void testCancellationIntentFailureLeavesOrderAndBothDriverReferencesBusy() throws Exception {
+        ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
+        Order target = create(0);
+        managers.assignDriver(manager, target.getOrderID(), new NearestDriverStrategy());
+        Driver assigned = target.getDriver();
+        int messageCount = messages().size();
+        OrderObserver observer = mock(OrderObserver.class);
+        service.addObserver(observer);
+        OrderJdbc jdbc = new OrderJdbc();
+        when(jdbc.intent.executeUpdate()).thenThrow(new SQLException("Intent unavailable"));
+
+        assertThrows(IllegalStateException.class, () -> service.cancelOrder(target.getOrderID()));
+
+        verify(jdbc.conn).rollback();
+        verify(jdbc.conn, never()).commit();
+        verifyNoInteractions(observer);
+        assertEquals(OrderStatus.PENDING, target.getOrderStatus());
+        assertSame(assigned, target.getDriver());
+        assertFalse(assigned.isAvailable());
+        assertFalse(drivers.findById(assigned.getDriverID()).isAvailable());
+        assertEquals(messageCount, messages().size());
+        assertEquals(0, outbox.pendingMemoryCount());
+    }
+
+    @Test
+    void testCheckoutReturnsCommittedOrderEvenWhenNotificationDeliveryIsOffline() {
+        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false), drivers);
+        orders.addNotificationObserver(new CustomerNotifier(inbox));
+        doThrow(new IllegalStateException("Inbox offline")).when(inbox).deliverInMemory(any());
+        Restaurant restaurant = restaurants.findById(1);
+        ShoppingCart.Snapshot cart = new ShoppingCart.Snapshot(restaurant,
+                List.of(new OrderItem(restaurant.getMenu().get(0), 2)), "outbox-checkout");
+
+        Order saved = customers.checkout(customer, cart, "Nablus");
+
+        assertSame(saved, orders.findById(saved.getOrderID()));
+        verify(orders, times(1)).insertOrder(saved);
+        assertEquals(1, outbox.pendingMemoryCount());
+        assertTrue(messages().isEmpty());
+        doCallRealMethod().when(inbox).deliverInMemory(any());
+        clock.advance(1);
+        outbox.dispatchBatch(32);
+        assertEquals(1, messages().size());
+        verify(orders, times(1)).insertOrder(saved);
+        assertEquals(2, orders.getAllOrders().size());
     }
 
 }

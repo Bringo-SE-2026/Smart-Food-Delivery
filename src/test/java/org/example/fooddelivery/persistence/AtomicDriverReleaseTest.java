@@ -72,7 +72,6 @@ class AtomicDriverReleaseTest {
 
     @Test
     void testCancellationReleaseLocksDriverThenSavesOrderAndIntentsBeforePublishing() throws Exception {
-        // Arrange
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         Order target = create(0);
         managers.assignDriver(manager, target.getOrderID(), new NearestDriverStrategy());
@@ -90,10 +89,8 @@ class AtomicDriverReleaseTest {
             return null;
         }).when(jdbc.conn).commit();
 
-        // Act
         assertSame(target, service.cancelOrder(target.getOrderID()));
 
-        // Assert
         InOrder transaction = inOrder(jdbc.driver, jdbc.order, jdbc.intent, jdbc.conn, observer);
         transaction.verify(jdbc.driver).executeUpdate();
         transaction.verify(jdbc.order).executeUpdate();
@@ -109,7 +106,6 @@ class AtomicDriverReleaseTest {
 
     @Test
     void testDriverWriteFailureRejectsReleaseBeforeOrderWriteOrObserverCallbacks() throws Exception {
-        // Arrange
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         Order target = create(0);
         managers.assignDriver(manager, target.getOrderID(), new NearestDriverStrategy());
@@ -120,11 +116,9 @@ class AtomicDriverReleaseTest {
         SQLException cause = new SQLException("Driver unavailable");
         when(jdbc.driver.executeUpdate()).thenThrow(cause);
 
-        // Act
         IllegalStateException failure = assertThrows(IllegalStateException.class,
                 () -> service.cancelOrder(target.getOrderID()));
 
-        // Assert
         assertSame(cause, failure.getCause());
         verify(jdbc.order, never()).executeUpdate();
         verify(jdbc.conn).rollback();
