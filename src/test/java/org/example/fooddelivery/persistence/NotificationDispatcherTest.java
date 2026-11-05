@@ -127,11 +127,9 @@ class NotificationDispatcherTest {
 
     @Test
     void testFailedDispatchUsesIncreasingClockControlledBackoff() throws Exception {
-        // Arrange
         doThrow(new IllegalStateException("Offline")).when(inbox).deliverInMemory(any());
         create(0);
 
-        // Act and assert
         assertEquals(0, outbox.dispatchBatch(4));
         clock.advance(1);
         assertEquals(1, outbox.dispatchBatch(4));
@@ -144,14 +142,12 @@ class NotificationDispatcherTest {
 
     @Test
     void testConcurrentDispatchWorkersRespectBatchBoundsAndDrainRemainder() throws Exception {
-        // Arrange
         doThrow(new IllegalStateException("Offline")).when(inbox).deliverInMemory(any());
         create(0);
         for (int i = 0; i < 9; i++) create(i % 3);
         doCallRealMethod().when(inbox).deliverInMemory(any());
         clock.advance(60);
 
-        // Act and assert
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             var results = workers.invokeAll(List.<Callable<Integer>>of(
@@ -167,10 +163,8 @@ class NotificationDispatcherTest {
 
     @Test
     void testDispatcherRejectsNonpositiveBatchSize() throws Exception {
-        // Arrange
 
 
-        // Act and assert
         assertThrows(IllegalArgumentException.class, () -> outbox.dispatchBatch(0));
         assertThrows(IllegalArgumentException.class, () -> outbox.dispatchBatch(1001));
     }
@@ -197,12 +191,10 @@ class NotificationDispatcherTest {
 
     @Test
     void testIsolatedMemoryOutboxCanBeClearedWithoutSharingPendingWork() {
-        // Arrange
         NotificationOutbox another = new NotificationOutbox(clock, () -> false);
         doThrow(new IllegalStateException("Offline")).when(inbox).deliverInMemory(any());
         create(0);
 
-        // Act and assert
         assertEquals(1, outbox.pendingMemoryCount());
         assertEquals(0, another.pendingMemoryCount());
         outbox.clearMemory();
@@ -286,13 +278,11 @@ class NotificationDispatcherTest {
 
     @Test
     void testInboxTransactionCommitFailureDoesNotSignalDeliveryAndRetainsRetryableWork() throws Exception {
-        // Arrange
         DispatchJdbc jdbc = new DispatchJdbc();
         doThrow(new SQLException("Commit unavailable")).doNothing().when(jdbc.conn).commit();
         AtomicInteger delivered = new AtomicInteger();
         Runnable unsubscribe = NotificationRepository.shared().subscribe("customer:outboxcustomer", delivered::incrementAndGet);
         try {
-            // Act and assert
             assertThrows(IllegalStateException.class, () -> jdbc.databaseOutbox.dispatchBatch(1));
             verify(jdbc.conn).rollback();
             verify(jdbc.conn, never()).setAutoCommit(true);

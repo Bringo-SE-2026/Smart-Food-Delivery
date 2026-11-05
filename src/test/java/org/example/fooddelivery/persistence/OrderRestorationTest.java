@@ -118,12 +118,10 @@ class OrderRestorationTest {
 
     @Test
     void testInvalidStoredStatusDoesNotPartiallyReplaceCache() throws Exception {
-        // Arrange
         Rows invalidStatus = new Rows("STANDARD", "NOT_A_STATUS");
         OrderRepository repo = new OrderRepository(false);
         List<Order> before = repo.getAllOrders();
 
-        // Act and assert
         assertThrows(IllegalArgumentException.class, repo::syncFromDatabase);
         assertEquals(before, repo.getAllOrders());
         verify(invalidStatus.orders, never()).executeUpdate();
@@ -131,13 +129,11 @@ class OrderRestorationTest {
 
     @Test
     void testMissingScheduledTimeDoesNotPartiallyReplaceCache() throws Exception {
-        // Arrange
         Rows missingTime = new Rows("SCHEDULED", "DELIVERED");
         when(missingTime.row.getTimestamp("scheduled_delivery_time")).thenReturn(null);
         OrderRepository repo = new OrderRepository(false);
         List<Order> before = repo.getAllOrders();
 
-        // Act and assert
         assertThrows(IllegalStateException.class, repo::syncFromDatabase);
         assertEquals(before, repo.getAllOrders());
         verify(missingTime.orders, never()).executeUpdate();

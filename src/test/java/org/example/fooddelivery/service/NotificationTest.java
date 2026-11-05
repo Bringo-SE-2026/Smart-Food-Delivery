@@ -52,6 +52,36 @@ class NotificationTest {
     }
 
     @Test
+    void observerStoresImmutableCustomerMessageWithoutConsoleOutput() {
+        PrintStream previous = System.out;
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(output));
+            new CustomerNotifier(inbox).update(order);
+            new RestaurantNotifier(inbox).update(order);
+            order.setDriver(new Driver(4, "Adam", 3, 5));
+            new DriverNotifier(inbox).update(order);
+        } finally {
+            System.setOut(previous);
+        }
+        assertEquals("", output.toString());
+        assertEquals(1, messages().size());
+        assertFalse(messages().get(0).read());
+        order.setOrderStatus(OrderStatus.CONFIRMED);
+        assertTrue(messages().get(0).message().contains("PENDING"));
+    }
+
+    @Test
+    void repeatedEventDoesNotDuplicateOrResetReadFlag() {
+        CustomerNotifier notifier = new CustomerNotifier(inbox);
+        notifier.update(order);
+        inbox.markRead("customer:nana", List.of(messages().get(0).id()));
+        notifier.update(order);
+        assertEquals(1, messages().size());
+        assertTrue(messages().get(0).read());
+    }
+
+    @Test
     void statusAndDriverAssignmentCreateSeparateNotifications() {
         CustomerNotifier notifier = new CustomerNotifier(inbox);
         notifier.update(order);
@@ -74,6 +104,110 @@ class NotificationTest {
         assertEquals("Order #71 is now CONFIRMED.", byId.get(prefix + "CONFIRMED/none").message());
         assertEquals("Order #71 is now CONFIRMED. Driver: Adam.",
                 byId.get(prefix + "CONFIRMED/4").message());
+    }
+
+    @Test
+    void testNotificationReadsAndReadUpdatesRemainRecipientIsolated() {
+        new CustomerNotifier(inbox).update(order);
+        new RestaurantNotifier(inbox).update(order);
+
+        assertEquals(1, messages().size());
+        assertTrue(inbox.findForRecipient("customer:other").isEmpty());
+        assertEquals(1, inbox.findForRecipient("restaurant:1").size());
+        inbox.markRead("customer:other", List.of(messages().get(0).id()));
+        assertFalse(messages().get(0).read());
+    }
+
+    @Test
+    void markVisibleReadDoesNotConsumeLaterMessages() {
+        CustomerNotifier notifier = new CustomerNotifier(inbox);
+        notifier.update(order);
+        List<String> visible = messages().stream().map(Notification::id).toList();
+        order.setOrderStatus(OrderStatus.CONFIRMED);
+        notifier.update(order);
+        inbox.markRead("customer:nana", visible);
+        assertEquals(1, messages().stream().filter(n -> !n.read()).count());
+    }
+
+    @Test
+    void listenersReceiveUpdatesAndCanUnsubscribe() {
+        AtomicInteger updates = new AtomicInteger();
+        Runnable stop = inbox.subscribe("customer:nana", updates::incrementAndGet);
+        inbox.subscribe("customer:other", () -> fail("Wrong recipient"));
+        CustomerNotifier notifier = new CustomerNotifier(inbox);
+        notifier.update(order);
+        assertEquals(1, updates.get());
+        notifier.update(order);
+        assertEquals(1, updates.get());
+        stop.run();
+        order.setOrderStatus(OrderStatus.CONFIRMED);
+        notifier.update(order);
+        assertEquals(1, updates.get());
+    }
+
+    @Test
+    void brokenListenerDoesNotBlockOthers() {
+        inbox.subscribe("customer:nana", () -> { throw new IllegalStateException("Closed view"); });
+        AtomicInteger updates = new AtomicInteger();
+        inbox.subscribe("customer:nana", updates::incrementAndGet);
+        new CustomerNotifier(inbox).update(order);
+        assertEquals(1, updates.get());
+    }
+
+    @Test
+    void concurrentRetriesCreateOneNotification() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            var tasks = new java.util.ArrayList<Future<?>>();
+            for (int i = 0; i < 6; i++) tasks.add(pool.submit(() -> {
+                start.await();
+                new CustomerNotifier(inbox).update(order);
+                return null;
+            }));
+            start.countDown();
+            for (Future<?> task : tasks) task.get(5, TimeUnit.SECONDS);
+            assertEquals(1, messages().size());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void emptyEventsDoNotPublish() {
+        new CustomerNotifier(inbox).update(null);
+        new RestaurantNotifier(inbox).update(null);
+        new DriverNotifier(inbox).update(order);
+        assertTrue(messages().isEmpty());
+    }
+
+    @Test
+    void failedOrderSaveDoesNotPublishStatus() {
+        OrderRepository orders = mock(OrderRepository.class);
+        when(orders.findById(71)).thenReturn(order);
+        doThrow(new IllegalStateException("Storage unavailable")).when(orders).saveOrder(any());
+        OrderService service = new OrderService(orders);
+        service.addObserver(new CustomerNotifier(inbox));
+        assertThrows(IllegalStateException.class, () -> service.updateOrderStatus(71, OrderStatus.CONFIRMED));
+        assertTrue(messages().isEmpty());
+    }
+
+    @Test
+    void cancelledOrderProducesNotification() {
+        OrderRepository orders = new OrderRepository(false);
+        orders.saveOrder(order);
+        OrderService service = new OrderService(orders);
+        service.addObserver(new CustomerNotifier(inbox));
+        service.cancelOrder(order.getOrderID());
+        assertTrue(messages().get(0).message().contains("CANCELLED"));
+    }
+
+    @Test
+    void missingUsernameDoesNotPublishAnUnaddressedMessage() {
+        User anonymous = new User(null, "pass", Role.Customer);
+        Order invalid = new Order(72, anonymous, order.getRestaurant(), List.of(), 20, 3, "Nablus");
+        assertDoesNotThrow(() -> new CustomerNotifier(inbox).update(invalid));
+        assertTrue(messages().isEmpty());
     }
 
 }

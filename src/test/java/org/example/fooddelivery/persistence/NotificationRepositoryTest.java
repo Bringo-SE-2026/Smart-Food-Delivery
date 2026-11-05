@@ -49,10 +49,8 @@ class NotificationRepositoryTest {
 
     @Test
     void testCustomerRecipientNormalizesUsernameCaseAndWhitespace() {
-        // Arrange
 
 
-        // Act and assert
         assertEquals("customer:nana", NotificationRepository.customerRecipient(" NANA "));
     }
 
