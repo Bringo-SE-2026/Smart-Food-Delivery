@@ -38,11 +38,16 @@ public final class CustomerServices {
 
     public CustomerServices(
             RestaurantRepository restaurants, OrderRepository orders, UserRepository users) {
+        this(restaurants, orders, users, new DriverRepository());
+    }
+
+    public CustomerServices(RestaurantRepository restaurants, OrderRepository orders,
+                            UserRepository users, DriverRepository drivers) {
         this.restaurantRepository = restaurants;
         this.restaurantRepository.syncFromDatabase();
         this.restaurants = new RestaurantService(restaurants);
         this.orderRepository = orders;
-        this.orders = new OrderService(orders);
+        this.orders = new OrderService(orders, drivers);
         this.users = users;
         this.orders.addObserver(new CustomerNotifier());
         this.orders.addObserver(new RestaurantNotifier());
@@ -205,14 +210,7 @@ public final class CustomerServices {
                 || !customer.getUsername().equalsIgnoreCase(order.getCustomer().getUsername())) {
             throw new SecurityException("You can only cancel your own orders.");
         }
-        Driver assignedDriver = order.getDriver();
         Order cancelled = orders.cancelOrder(id);
-        if (assignedDriver != null) {
-            assignedDriver.setAvailable(true);
-            DriverRepository driverRepo = new DriverRepository();
-            driverRepo.syncFromDatabase();
-            driverRepo.saveDriver(assignedDriver);
-        }
         return cancelled;
     }
 

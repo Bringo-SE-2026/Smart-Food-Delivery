@@ -42,7 +42,7 @@ public final class ManagerServices {
         this.orderRepository.syncFromDatabase();
 
         this.restaurantService = new RestaurantService(restaurantRepository);
-        this.orderService = new OrderService(orderRepository);
+        this.orderService = new OrderService(orderRepository, driverRepository);
         this.deliveryService = new DeliveryService(driverRepository, new NearestDriverStrategy());
         this.paymentService = new PaymentService(orderRepository);
 
@@ -124,11 +124,6 @@ public final class ManagerServices {
             throw new IllegalStateException("Record cash payment before marking the order as Delivered.");
         }
         Order updated = orderService.updateOrderStatus(orderId, nextStatus);
-        if ((nextStatus == OrderStatus.DELIVERED || nextStatus == OrderStatus.CANCELLED)
-                && updated.getDriver() != null) {
-            updated.getDriver().setAvailable(true);
-            driverRepository.saveDriver(updated.getDriver());
-        }
         return updated;
     }
 
@@ -140,10 +135,6 @@ public final class ManagerServices {
         requireManager(manager);
         orderRepository.syncFromDatabase();
         Order cancelled = orderService.cancelOrder(orderId);
-        if (cancelled.getDriver() != null) {
-            cancelled.getDriver().setAvailable(true);
-            driverRepository.saveDriver(cancelled.getDriver());
-        }
         return cancelled;
     }
 
