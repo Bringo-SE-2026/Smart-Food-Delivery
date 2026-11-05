@@ -191,6 +191,10 @@ public final class CustomerServices {
     }
 
     public Order cancel(User customer, int id) {
+        synchronized (DriverRepository.class) { return cancelLocked(customer, id); }
+    }
+
+    private Order cancelLocked(User customer, int id) {
         requireCustomer(customer);
         orderRepository.syncFromDatabase();
         Order order = orderRepository.findById(id);

@@ -2,6 +2,7 @@ package org.example.fooddelivery.service;
 
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderStorage;
+import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
 import org.example.fooddelivery.service.strategy.ExpressPricingStrategy;
 import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
@@ -204,6 +205,10 @@ public class OrderService {
     }
 
     public Order cancelOrder(int orderId) {
+        synchronized (DriverRepository.class) { return cancelOrderLocked(orderId); }
+    }
+
+    private Order cancelOrderLocked(int orderId) {
         Order order = orderRepository.findById(orderId);
 
         if (order == null) {
@@ -227,6 +232,10 @@ public class OrderService {
     }
 
     public Order updateOrderStatus(int orderId, OrderStatus newStatus) {
+        synchronized (DriverRepository.class) { return updateOrderStatusLocked(orderId, newStatus); }
+    }
+
+    private Order updateOrderStatusLocked(int orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId);
         if (order == null) {
             throw new NoSuchElementException("Order with ID " + orderId + " not found.");
@@ -250,6 +259,10 @@ public class OrderService {
     }
 
     public double calculateOrderTotal(int orderId, double distance, PricingStrategy strategy) {
+        synchronized (DriverRepository.class) { return calculateOrderTotalLocked(orderId, distance, strategy); }
+    }
+
+    private double calculateOrderTotalLocked(int orderId, double distance, PricingStrategy strategy) {
         Order order = orderRepository.findById(orderId);
         if (order == null) {
             throw new NoSuchElementException("Order not found with ID: " + orderId);

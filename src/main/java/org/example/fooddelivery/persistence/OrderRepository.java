@@ -283,6 +283,45 @@ public class OrderRepository implements OrderStorage {
         }
     }
 
+    public boolean isTransactionalWith(DriverRepository drivers) {
+        return shouldUseDatabase() && drivers != null && drivers.shouldUseDatabase()
+                && getClass() == OrderRepository.class && drivers.getClass() == DriverRepository.class;
+    }
+
+    public void assignDriverAtomically(Order updated, Driver driver, DriverRepository drivers) {
+        updated.validateStatusTransition(updated.getOrderStatus());
+        if (updated.getDriver() == null || updated.getDriver().getDriverID() != driver.getDriverID()) {
+            throw new IllegalArgumentException("Order and driver assignment must match.");
+        }
+        synchronized (DriverRepository.class) {
+            try (Connection conn = DatabaseConnection.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    if (drivers.executeDriverUpsertOnConnection(conn, driver, true) != 1)
+                        throw new IllegalStateException("No eligible drivers available: selected driver was concurrently reserved.");
+                    try (PreparedStatement stmt = conn.prepareStatement(
+                            "UPDATE orders SET driver_id = ? WHERE order_id = ? AND driver_id IS NULL "
+                                    + "AND order_status NOT IN ('DELIVERED', 'CANCELLED')")) {
+                        stmt.setInt(1, driver.getDriverID());
+                        stmt.setInt(2, updated.getOrderID());
+                        if (stmt.executeUpdate() != 1)
+                            throw new IllegalStateException("Order is no longer eligible for driver assignment.");
+                    }
+                    conn.commit();
+                } catch (SQLException | RuntimeException failure) {
+                    try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                    throw failure;
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException("Could not persist driver assignment.", failure);
+            }
+            drivers.cacheDriverInMemory(driver);
+            Order cached = findById(updated.getOrderID());
+            if (cached != null && cached.getOrderStatus() != OrderStatus.DELIVERED
+                    && cached.getOrderStatus() != OrderStatus.CANCELLED) cached.setDriver(driver);
+        }
+    }
+
     private void saveOrderToDatabase(Order order, boolean insertOnly) {
         String orderType = "STANDARD";
         Timestamp scheduledTime = null;
