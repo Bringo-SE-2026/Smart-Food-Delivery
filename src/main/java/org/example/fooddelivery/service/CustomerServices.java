@@ -49,9 +49,9 @@ public final class CustomerServices {
         this.orderRepository = orders;
         this.orders = new OrderService(orders, drivers);
         this.users = users;
-        this.orders.addObserver(new CustomerNotifier());
-        this.orders.addObserver(new RestaurantNotifier());
-        this.orders.addObserver(new DriverNotifier());
+        this.orders.addObserver(new CustomerNotifier(orders.notifications()));
+        this.orders.addObserver(new RestaurantNotifier(orders.notifications()));
+        this.orders.addObserver(new DriverNotifier(orders.notifications()));
     }
 
     public static void requireCustomer(User user) {

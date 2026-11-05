@@ -65,11 +65,14 @@ class AtomicDriverAssignmentTest {
     private class Jdbc {
         final Connection connection = mock(Connection.class);
         final PreparedStatement driver = mock(PreparedStatement.class), order = mock(PreparedStatement.class);
+        final PreparedStatement intent = mock(PreparedStatement.class);
         Jdbc() throws SQLException {
             doNothing().when(orders).syncFromDatabase();
             doNothing().when(drivers).syncFromDatabase();
             when(connection.prepareStatement(startsWith("INSERT INTO drivers"))).thenReturn(driver);
             when(connection.prepareStatement(startsWith("UPDATE orders SET driver_id"))).thenReturn(order);
+            when(connection.prepareStatement(startsWith("INSERT INTO notification_outbox"))).thenReturn(intent);
+            when(intent.executeUpdate()).thenReturn(1);
             when(driver.executeUpdate()).thenReturn(1);
             when(order.executeUpdate()).thenReturn(1);
             DatabaseConnection.setConnectionSupplier(() -> connection);
@@ -89,9 +92,10 @@ class AtomicDriverAssignmentTest {
         assertEquals(55, target.getFinalPrice());
         assertEquals(OrderStatus.READY, target.getOrderStatus());
         assertEquals(CREATED, target.getCreatedAt());
-        var calls = inOrder(jdbc.driver, jdbc.order, jdbc.connection, observer);
+        var calls = inOrder(jdbc.driver, jdbc.order, jdbc.intent, jdbc.connection, observer);
         calls.verify(jdbc.driver).executeUpdate();
         calls.verify(jdbc.order).executeUpdate();
+        calls.verify(jdbc.intent, times(3)).executeUpdate();
         calls.verify(jdbc.connection).commit();
         calls.verify(observer).update(target);
         verify(jdbc.connection).prepareStatement(contains("WHERE drivers.is_available = TRUE"));

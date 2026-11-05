@@ -5,6 +5,7 @@ import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.domain.OrderStatus;
 import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
 import org.example.fooddelivery.service.strategy.DriverSelectionStrategy;
 
 import java.util.ArrayList;
@@ -26,8 +27,9 @@ public class DeliveryService {
         }
     }
 
-    private void notifyObservers(Order order) {
+    private void notifyObservers(Order order, boolean persisted) {
         for (OrderObserver observer : observers) {
+            if (persisted && observer instanceof DurableOrderObserver) continue;
             try { observer.update(order); }
             catch (RuntimeException failure) {
                 java.util.logging.Logger.getLogger(DeliveryService.class.getName())
@@ -41,7 +43,7 @@ public class DeliveryService {
             Driver driver = selectEligibleDriver(order, this.driverSelectionStrategy);
             order.setDriver(driver);
             driver.setAvailable(false);
-            notifyObservers(order);
+            notifyObservers(order, false);
         }
     }
 
@@ -79,7 +81,7 @@ public class DeliveryService {
     }
 
     public void notifyDriverAssigned(Order order) {
-        notifyObservers(order);
+        notifyObservers(order, true);
     }
 
     public void setDriverSelectionStrategy(DriverSelectionStrategy driverSelectionStrategy) {

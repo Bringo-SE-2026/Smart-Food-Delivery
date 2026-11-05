@@ -46,9 +46,9 @@ public final class ManagerServices {
         this.deliveryService = new DeliveryService(driverRepository, new NearestDriverStrategy());
         this.paymentService = new PaymentService(orderRepository);
 
-        CustomerNotifier customerNotifier = new CustomerNotifier();
-        RestaurantNotifier restaurantNotifier = new RestaurantNotifier();
-        DriverNotifier driverNotifier = new DriverNotifier();
+        CustomerNotifier customerNotifier = new CustomerNotifier(orderRepository.notifications());
+        RestaurantNotifier restaurantNotifier = new RestaurantNotifier(orderRepository.notifications());
+        DriverNotifier driverNotifier = new DriverNotifier(orderRepository.notifications());
 
         this.orderService.addObserver(customerNotifier);
         this.orderService.addObserver(restaurantNotifier);

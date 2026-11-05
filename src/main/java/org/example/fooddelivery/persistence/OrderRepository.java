@@ -26,6 +26,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -37,12 +39,21 @@ public class OrderRepository implements OrderStorage {
     private static final List<Order> sharedOrders = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Order> orderList;
     private final boolean shared;
+    private final NotificationOutbox notificationOutbox;
+    private final NotificationRepository notifications;
+    private final CopyOnWriteArrayList<DurableOrderObserver> notificationObservers = new CopyOnWriteArrayList<>();
     private static long sharedNextId = 1;
     private long nextId = 1;
 
     public OrderRepository() { this(true); }
 
     public OrderRepository(boolean useShared) {
+        this(useShared, useShared ? NotificationOutbox.shared() : NotificationOutbox.isolated());
+    }
+
+    public OrderRepository(boolean useShared, NotificationOutbox notificationOutbox) {
+        this.notificationOutbox = java.util.Objects.requireNonNull(notificationOutbox);
+        this.notifications = useShared ? NotificationRepository.shared() : new NotificationRepository(true);
         this.shared = useShared;
         orderList = useShared ? sharedOrders : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (DatabaseConnection.isConfigured() || !orderList.isEmpty()) return;
@@ -60,6 +71,12 @@ public class OrderRepository implements OrderStorage {
             orderList.add(order);
         }
     }
+    public NotificationRepository notifications() { return notifications; }
+
+    public void addNotificationObserver(DurableOrderObserver observer) {
+        notificationObservers.addIfAbsent(java.util.Objects.requireNonNull(observer));
+    }
+
     boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
     }
@@ -248,9 +265,11 @@ public class OrderRepository implements OrderStorage {
             if (findById(order.getOrderID()) != null) {
                 throw new IllegalStateException("Duplicate new order ID: " + order.getOrderID());
             }
+            NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
             boolean database = shouldUseDatabase();
-            if (database) saveOrderToDatabase(order, true);
+            if (database) saveOrderToDatabase(order, true, intents);
             orderList.add(order);
+            if (!database) notificationOutbox.committedInMemory(intents);
         }
     }
 
@@ -258,6 +277,8 @@ public class OrderRepository implements OrderStorage {
         synchronized (sharedOrders) {
             sharedOrders.clear();
             sharedNextId = 1;
+            NotificationOutbox.shared().clearMemory();
+            NotificationRepository.resetSharedStorage();
         }
     }
 
@@ -265,9 +286,11 @@ public class OrderRepository implements OrderStorage {
     public void saveOrder(Order order) {
         if (order == null) return;
 
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
         boolean database = shouldUseDatabase();
-        if (database) saveOrderToDatabase(order, false);
+        if (database) saveOrderToDatabase(order, false, intents);
         cacheOrderInMemory(order);
+        if (!database) notificationOutbox.committedInMemory(intents);
     }
 
     private void cacheOrderInMemory(Order order) {
@@ -276,10 +299,7 @@ public class OrderRepository implements OrderStorage {
                 if (existing.getOrderID() == order.getOrderID()) {
                     if (existing != order && existing.getOrderStatus() != OrderStatus.CANCELLED
                             && existing.getOrderStatus() != OrderStatus.DELIVERED) {
-                        existing.setDriver(order.getDriver());
-                        existing.setFinalPrice(order.getFinalPrice());
-                        existing.setPaid(order.isPaid());
-                        existing.setOrderStatus(order.getOrderStatus());
+                        existing.applyStateFrom(order);
                     }
                     return;
                 }
@@ -298,6 +318,7 @@ public class OrderRepository implements OrderStorage {
         if (updated.getDriver() == null || updated.getDriver().getDriverID() != driver.getDriverID()) {
             throw new IllegalArgumentException("Order and driver assignment must match.");
         }
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(updated, notificationObservers);
         synchronized (DriverRepository.class) {
             try (Connection conn = DatabaseConnection.getConnection()) {
                 conn.setAutoCommit(false);
@@ -312,6 +333,7 @@ public class OrderRepository implements OrderStorage {
                         if (stmt.executeUpdate() != 1)
                             throw new IllegalStateException("Order is no longer eligible for driver assignment.");
                     }
+                    notificationOutbox.enqueue(conn, intents);
                     conn.commit();
                 } catch (SQLException | RuntimeException failure) {
                     try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
@@ -327,11 +349,12 @@ public class OrderRepository implements OrderStorage {
         }
     }
 
-    private void saveOrderToDatabase(Order order, boolean insertOnly) {
+    private void saveOrderToDatabase(Order order, boolean insertOnly, NotificationOutbox.Batch intents) {
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 executeOrderOnConnection(conn, order, insertOnly);
+                notificationOutbox.enqueue(conn, intents);
                 conn.commit();
             } catch (SQLException | RuntimeException failure) {
                 try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
@@ -348,6 +371,7 @@ public class OrderRepository implements OrderStorage {
                 || (order.getOrderStatus() != OrderStatus.DELIVERED && order.getOrderStatus() != OrderStatus.CANCELLED)) {
             throw new IllegalArgumentException("A terminal order and its released driver must match.");
         }
+        NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
         synchronized (DriverRepository.class) {
             try (Connection conn = DatabaseConnection.getConnection()) {
                 conn.setAutoCommit(false);
@@ -355,6 +379,7 @@ public class OrderRepository implements OrderStorage {
                     if (drivers.executeDriverUpsertOnConnection(conn, driver, false) != 1)
                         throw new SQLException("Driver release did not update one row.");
                     executeOrderOnConnection(conn, order, false);
+                    notificationOutbox.enqueue(conn, intents);
                     conn.commit();
                 } catch (SQLException | RuntimeException failure) {
                     try { conn.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }

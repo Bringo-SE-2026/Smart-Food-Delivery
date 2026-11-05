@@ -3,6 +3,7 @@ package org.example.fooddelivery.service;
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderStorage;
 import org.example.fooddelivery.persistence.OrderRepository;
+import org.example.fooddelivery.service.observer.DurableOrderObserver;
 import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.service.observer.OrderObserver;
 import org.example.fooddelivery.service.strategy.ExpressPricingStrategy;
@@ -30,11 +31,15 @@ public class OrderService {
     }
 
     public void addObserver(OrderObserver observer) {
+        if (observer == null) return;
         this.observers.add(observer);
+        if (observer instanceof DurableOrderObserver durable && orderRepository instanceof OrderRepository repository)
+            repository.addNotificationObserver(durable);
     }
 
     private void notifyObservers(Order order) {
         for (OrderObserver observer : observers) {
+            if (observer instanceof DurableOrderObserver && orderRepository instanceof OrderRepository) continue;
             try {
                 observer.update(order);
             } catch (RuntimeException exception) {

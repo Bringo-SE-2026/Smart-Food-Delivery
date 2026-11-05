@@ -34,6 +34,7 @@ class AtomicDriverReleaseTest {
         restaurants = new RestaurantRepository(false);
         inbox = new NotificationRepository(true);
         service = new OrderService(orders, drivers);
+        service.addObserver(new CustomerNotifier(inbox));
     }
 
     @AfterEach
@@ -50,17 +51,19 @@ class AtomicDriverReleaseTest {
     private class OrderJdbc {
         final Connection conn = mock(Connection.class);
         final PreparedStatement order = mock(PreparedStatement.class), items = mock(PreparedStatement.class);
-        final PreparedStatement driver = mock(PreparedStatement.class);
+        final PreparedStatement driver = mock(PreparedStatement.class), intent = mock(PreparedStatement.class);
         OrderJdbc() throws Exception {
             doNothing().when(orders).syncFromDatabase();
             doNothing().when(drivers).syncFromDatabase();
             when(conn.prepareStatement(anyString())).thenAnswer(inv -> {
                 String sql = inv.getArgument(0);
+                if (sql.startsWith("INSERT INTO notification_outbox")) return intent;
                 if (sql.startsWith("INSERT INTO orders")) return order;
                 if (sql.startsWith("INSERT INTO drivers")) return driver;
                 if (sql.contains("order_items")) return items;
                 throw new AssertionError("Unexpected SQL: " + sql);
             });
+            when(intent.executeUpdate()).thenReturn(1);
             when(order.executeUpdate()).thenReturn(1);
             when(driver.executeUpdate()).thenReturn(1);
             DatabaseConnection.setConnectionSupplier(() -> conn);
@@ -68,7 +71,7 @@ class AtomicDriverReleaseTest {
     }
 
     @Test
-    void testCancellationReleaseLocksDriverThenSavesOrderBeforePublishing() throws Exception {
+    void testCancellationReleaseLocksDriverThenSavesOrderAndIntentsBeforePublishing() throws Exception {
         // Arrange
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         Order target = create(0);
@@ -91,9 +94,10 @@ class AtomicDriverReleaseTest {
         assertSame(target, service.cancelOrder(target.getOrderID()));
 
         // Assert
-        InOrder transaction = inOrder(jdbc.driver, jdbc.order, jdbc.conn, observer);
+        InOrder transaction = inOrder(jdbc.driver, jdbc.order, jdbc.intent, jdbc.conn, observer);
         transaction.verify(jdbc.driver).executeUpdate();
         transaction.verify(jdbc.order).executeUpdate();
+        transaction.verify(jdbc.intent, times(4)).executeUpdate();
         transaction.verify(jdbc.conn).commit();
         transaction.verify(observer).update(target);
         assertEquals(OrderStatus.CANCELLED, target.getOrderStatus());
