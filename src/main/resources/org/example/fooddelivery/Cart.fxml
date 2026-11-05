@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.CustomerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.CartController">
+    <left>
+        <CustomerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="17" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Your Cart" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="A good meal starts right here." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+                <Button text="Clear cart" onAction="#handleClearCart" styleClass="secondary-button" fx:id="clearCartButton">
+                    <graphic>
+                        <UiIcon name="trash" size="17"/>
+                    </graphic>
+                </Button>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <UiIcon name="restaurant" size="18"/>
+                <Label fx:id="restaurantLabel" styleClass="item-heading" wrapText="true" minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                <Label fx:id="itemCountLabel" styleClass="count-tag" minWidth="-Infinity"/>
+            </HBox>
+            <HBox spacing="18" VBox.vgrow="ALWAYS" minHeight="0">
+                <VBox spacing="12" HBox.hgrow="ALWAYS" minWidth="0">
+                    <ScrollPane fx:id="cartScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+                        <VBox spacing="12" styleClass="scroll-content">
+                            <VBox fx:id="cartItems" spacing="12"/>
+                            <VBox fx:id="emptyCartBox" spacing="15" alignment="CENTER" styleClass="empty-cart">
+                                <StackPane styleClass="empty-icon">
+                                    <UiIcon name="cart" size="45"/>
+                                </StackPane>
+                                <Label text="Room for something delicious" styleClass="section-heading" wrapText="true" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
+                                <Label text="Explore restaurants and add your favorites. We’ll keep them here while you browse." styleClass="muted" wrapText="true" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
+                                <Button text="Browse restaurants" onAction="#handleRestaurants" styleClass="primary-button">
+                                    <graphic>
+                                        <UiIcon name="arrow" size="17"/>
+                                    </graphic>
+                                </Button>
+                            </VBox>
+                        </VBox>
+                    </ScrollPane>
+                    <Button text="Continue browsing" onAction="#handleRestaurants" styleClass="text-button">
+                        <graphic>
+                            <UiIcon name="arrow" size="17"/>
+                        </graphic>
+                    </Button>
+                </VBox>
+                <VBox prefWidth="270" minWidth="260" maxWidth="300" styleClass="summary-shell">
+                    <ScrollPane fx:id="summaryScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="summary-scroll" VBox.vgrow="ALWAYS" minHeight="0">
+                        <VBox spacing="16" styleClass="summary-card">
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <UiIcon name="orders" size="22"/>
+                                <Label text="Order summary" styleClass="section-heading"/>
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                <Label text="Subtotal" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                <Label fx:id="subtotalValue" styleClass="summary-value" minWidth="-Infinity"/>
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                <Label text="Delivery fee" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                <Label fx:id="deliveryValue" styleClass="summary-value" minWidth="-Infinity"/>
+                            </HBox>
+                            <Separator/>
+                            <VBox spacing="8" styleClass="checkout-total">
+                                <Label text="YOUR TOTAL" styleClass="eyebrow"/>
+                                <Label fx:id="totalValue" styleClass="checkout-price" wrapText="true" maxWidth="Infinity"/>
+                            </VBox>
+                            <VBox spacing="8">
+                                <Label text="Order type" styleClass="item-heading"/>
+                                <ComboBox fx:id="orderTypeCombo" maxWidth="Infinity" styleClass="filter-combo"/>
+                                <TextField fx:id="scheduledTimeField" promptText="yyyy-MM-dd HH:mm" visible="false" managed="false" styleClass="address-field"/>
+                            </VBox>
+                            <VBox spacing="8">
+                                <Label text="Delivery address" styleClass="item-heading"/>
+                                <TextField fx:id="addressField" promptText="Street, building, city" styleClass="address-field"/>
+                            </VBox>
+                            <HBox spacing="8" alignment="TOP_LEFT">
+                                <UiIcon name="wallet" size="18"/>
+                                <Label text="Cash on delivery" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            </HBox>
+                        </VBox>
+                    </ScrollPane>
+                    <VBox spacing="8" styleClass="summary-actions">
+                        <Label text="Minimum subtotal: $10.00" styleClass="muted-small"/>
+                        <Button text="Place order" onAction="#handlePlaceOrder" styleClass="place-order-button" fx:id="placeOrderButton" maxWidth="Infinity" prefHeight="44">
+                            <graphic>
+                                <UiIcon name="arrow" size="17"/>
+                            </graphic>
+                        </Button>
+                        <Button text="View My Orders" onAction="#handleMyOrders" styleClass="text-button" maxWidth="Infinity"/>
+                    </VBox>
+                </VBox>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="9">
+                <Label fx:id="feedbackLabel" wrapText="true" minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="feedback" minHeight="26"/>
+            </HBox>
+        </VBox>
+    </center>
+</BorderPane>

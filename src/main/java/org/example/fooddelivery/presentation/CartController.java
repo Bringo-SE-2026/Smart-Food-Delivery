@@ -12,6 +12,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import org.example.fooddelivery.service.ShoppingCart;
+import org.example.fooddelivery.service.CustomerServices;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -35,12 +36,23 @@ public class CartController extends CustomerPageController {
     @FXML private TextField addressField;
     @FXML private Button placeOrderButton, clearCartButton;
 
+    private boolean quoteAvailable;
+    private String quoteFeedback;
+    private String feedbackBeforeQuote;
+
+    private void invalidatePendingSubmission() {
+        if (session != null && !session.isClosed()) {
+            session.cart().invalidateCheckoutSubmission();
+        }
+    }
+
     @Override
     protected void onSessionReady() {
         if (orderTypeCombo != null) {
             orderTypeCombo.getItems().setAll("Standard", "Express", "Scheduled");
             orderTypeCombo.setValue("Standard");
             orderTypeCombo.valueProperty().addListener((o, a, b) -> {
+                invalidatePendingSubmission();
                 boolean sched = "Scheduled".equalsIgnoreCase(b);
                 if (scheduledTimeField != null) {
                     scheduledTimeField.setVisible(sched);
@@ -52,14 +64,15 @@ public class CartController extends CustomerPageController {
                 render();
             });
         }
+        if (scheduledTimeField != null) {
+            scheduledTimeField.textProperty().addListener((o, a, b) -> {
+                invalidatePendingSubmission();
+                updateButton();
+            });
+        }
         addressField.setText(session.user().getAddress());
         addressField.textProperty().addListener((o, a, b) -> {
-            if (!session.cart().isEmpty()) {
-                var quote = session.services().quote(session.cart(), session.user(), selectedOrderType(), addressField.getText());
-                subtotalValue.setText(money(quote.subtotal()));
-                deliveryValue.setText(money(quote.deliveryFee()));
-                totalValue.setText(money(quote.total()));
-            }
+            invalidatePendingSubmission();
             updateButton();
         });
         render();
@@ -81,13 +94,40 @@ public class CartController extends CustomerPageController {
                 cart.isEmpty() ? "Ready when you are" : cart.restaurant().getName());
         itemCountLabel.setText(
                 cart.totalQuantity() + (cart.totalQuantity() == 1 ? " item" : " items"));
-        var quote = session.services().quote(cart, session.user(), selectedOrderType(), addressField == null ? null : addressField.getText());
-        subtotalValue.setText(money(quote.subtotal()));
-        deliveryValue.setText(money(quote.deliveryFee()));
-        totalValue.setText(money(quote.total()));
         clearCartButton.setDisable(cart.isEmpty());
         session.cartChanged();
         updateButton();
+    }
+
+    private void updateQuoteSummary() {
+        ShoppingCart cart = session.cart();
+        subtotalValue.setText(money(cart.subtotal()));
+        String currentAddress = addressField != null ? addressField.getText() : session.user().getAddress();
+        try {
+            var quote = session.services().quote(cart, session.user(), selectedOrderType(), currentAddress);
+            deliveryValue.setText(money(quote.deliveryFee()));
+            totalValue.setText(money(quote.total()));
+            quoteAvailable = true;
+            showQuoteError(null);
+        } catch (CustomerServices.QuoteUnavailableException ex) {
+            quoteAvailable = false;
+            deliveryValue.setText("—");
+            totalValue.setText("—");
+            showQuoteError(UserErrorMessages.message(ex, UserErrorMessages.Operation.QUOTE));
+        }
+    }
+
+    private void showQuoteError(String error) {
+        String feedback = feedbackLabel.getText();
+        if (quoteFeedback != null && quoteFeedback.equals(feedback)) feedback = feedbackBeforeQuote;
+        quoteFeedback = null;
+        feedbackBeforeQuote = null;
+        if (error != null) {
+            feedbackBeforeQuote = feedback == null ? "" : feedback;
+            quoteFeedback = feedbackBeforeQuote.isBlank() ? error : feedbackBeforeQuote + " " + error;
+            feedback = quoteFeedback;
+        }
+        feedbackLabel.setText(feedback);
     }
 
     private HBox row(ShoppingCart.Line line) {
@@ -154,19 +194,33 @@ public class CartController extends CustomerPageController {
     private void change(Runnable action) {
         try {
             action.run();
-            feedbackLabel.setText("");
+            invalidatePendingSubmission();
             render();
         } catch (RuntimeException ex) {
-            feedbackLabel.setText(errorMessage(ex));
+            feedbackLabel.setText(UserErrorMessages.message(ex, UserErrorMessages.Operation.CART));
         }
     }
 
     private void updateButton() {
+        updateQuoteSummary();
         placeOrderButton.setDisable(
                 isMutating()
+                        || !quoteAvailable
+                        || !hasValidScheduledTime()
                         || session.cart().isEmpty()
                         || session.cart().subtotal() < 10
-                        || !org.example.fooddelivery.service.OrderService.isValidDeliveryAddress(addressField.getText()));
+                        || addressField.getText() == null
+                        || addressField.getText().isBlank());
+    }
+
+    private boolean hasValidScheduledTime() {
+        if (!"Scheduled".equalsIgnoreCase(selectedOrderType())) return true;
+        try {
+            return scheduledTimeField != null && scheduledTimeField.getText() != null
+                    && LocalDateTime.parse(scheduledTimeField.getText().trim(), SCHEDULE_FORMAT).isAfter(LocalDateTime.now());
+        } catch (DateTimeParseException ex) {
+            return false;
+        }
     }
 
     @FXML
@@ -176,8 +230,9 @@ public class CartController extends CustomerPageController {
 
     @FXML
     private void handlePlaceOrder() {
-        if (isMutating() || placeOrderButton.isDisabled()) return;
-        var snapshot = session.cart().snapshot();
+        if (isMutating()) return;
+        updateButton();
+        if (!quoteAvailable || session.cart().isEmpty() || session.cart().subtotal() < 10) return;
         String address = addressField.getText().trim();
         String type = selectedOrderType();
         final LocalDateTime scheduledTime;
@@ -187,6 +242,10 @@ public class CartController extends CustomerPageController {
                     : scheduledTimeField.getText().trim();
             try {
                 scheduledTime = LocalDateTime.parse(rawTime, SCHEDULE_FORMAT);
+                if (!scheduledTime.isAfter(LocalDateTime.now())) {
+                    feedbackLabel.setText("Scheduled delivery time must be in the future.");
+                    return;
+                }
             } catch (DateTimeParseException ex) {
                 feedbackLabel.setText("Enter scheduled time as yyyy-MM-dd HH:mm (e.g. "
                         + LocalDateTime.now().plusHours(1).format(SCHEDULE_FORMAT) + ").");
@@ -195,32 +254,46 @@ public class CartController extends CustomerPageController {
         } else {
             scheduledTime = null;
         }
+        ShoppingCart.Snapshot snapshot =
+                session.cart().checkoutSnapshot(address, type, scheduledTime);
         feedbackLabel.setText("");
         mutate(
                 placeOrderButton,
-                () -> session.services().checkout(session.user(), snapshot, address, type, scheduledTime),
+                () -> session.services().checkout(
+                        session.user(),
+                        snapshot,
+                        address,
+                        type,
+                        scheduledTime,
+                        snapshot.submissionId()),
                 order -> {
+                    String warning = session.services().consumeLastCheckoutWarning();
+                    invalidatePendingSubmission();
                     session.cart().clear();
                     session.cartChanged();
                     render();
-                    feedbackLabel.setText("Order #" + order.getOrderID() + " placed successfully.");
+                    feedbackLabel.setText(warning != null
+                            ? warning
+                            : "Order #" + order.getOrderID() + " placed successfully.");
                     try {
                         MyOrdersController page =
                                 (MyOrdersController)
                                         CustomerNavigation.open(
                                                 placeOrderButton, "MyOrders.fxml", session);
                         if (page != null) {
-                            page.showPlacedOrder(order.getOrderID());
+                            page.showPlacedOrder(order.getOrderID(), warning);
                         }
                     } catch (IOException e) {
                         feedbackLabel.setText(
-                                "Order #"
-                                        + order.getOrderID()
-                                        + " was saved. Open My Orders to view it.");
+                                warning != null
+                                        ? warning
+                                        : "Order #"
+                                                + order.getOrderID()
+                                                + " was saved. Open My Orders to view it.");
                     }
                 },
                 error -> {
-                    feedbackLabel.setText(errorMessage(error));
+                    feedbackLabel.setText(UserErrorMessages.message(error, UserErrorMessages.Operation.CHECKOUT));
                     updateButton();
                 });
     }

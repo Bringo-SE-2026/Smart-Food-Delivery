@@ -96,6 +96,11 @@ public class MyOrdersController extends CustomerPageController {
         if (!loading) filter();
     }
 
+    public void showPlacedOrder(int id, String warning) {
+        showPlacedOrder(id);
+        if (warning != null && !warning.isBlank()) feedbackLabel.setText(warning);
+    }
+
     @FXML
     public void handleRefresh() {
         if (loading || isMutating()) return;
