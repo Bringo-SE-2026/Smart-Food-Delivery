@@ -190,8 +190,13 @@ public final class ManagerServices {
 
     public Restaurant saveRestaurant(User manager, Restaurant restaurant) {
         requireManager(manager);
+        if (restaurant != null && (restaurant.getName() == null || restaurant.getName().isBlank())) {
+            throw new IllegalArgumentException("Restaurant name must not be blank.");
+        }
+        if (!CustomerServices.hasUsableRestaurantCoordinates(restaurant)) {
+            throw new IllegalArgumentException("Select a valid restaurant location before saving.");
+        }
         restaurantRepository.saveRestaurant(restaurant);
-        restaurantRepository.syncFromDatabase();
         Restaurant reloaded = restaurantRepository.findById(restaurant.getId());
         return reloaded != null ? reloaded : restaurant;
     }
@@ -236,5 +241,15 @@ public final class ManagerServices {
         requireManager(manager);
         driverRepository.saveDriverManually(driver, orderRepository);
         return driver;
+    }
+    public Restaurant createRestaurant(User manager, Restaurant restaurant) {
+        requireManager(manager);
+        if (restaurant != null && (restaurant.getName() == null || restaurant.getName().isBlank())) {
+            throw new IllegalArgumentException("Restaurant name must not be blank.");
+        }
+        if (!CustomerServices.hasUsableRestaurantCoordinates(restaurant)) {
+            throw new IllegalArgumentException("Select a valid restaurant location before saving.");
+        }
+        return restaurantRepository.createRestaurant(restaurant);
     }
 }
