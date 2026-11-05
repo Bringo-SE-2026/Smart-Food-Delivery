@@ -19,7 +19,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import java.util.concurrent.ConcurrentHashMap;
+import org.example.fooddelivery.domain.MenuItem;
+import org.example.fooddelivery.domain.OrderItem;
+import org.example.fooddelivery.domain.OrderStatus;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +46,7 @@ public final class CustomerServices {
             Pattern.compile("(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)");
 
     private static final Map<String, double[]> RECOGNIZED_ADDRESS_COORDS = new LinkedHashMap<>();
+    private static final Logger LOGGER = Logger.getLogger(CustomerServices.class.getName());
 
     static {
         RECOGNIZED_ADDRESS_COORDS.put("rafidia", new double[]{32.2265, 35.2320});
@@ -81,6 +89,42 @@ public final class CustomerServices {
         RECOGNIZED_ADDRESS_COORDS.put("heliopolis", new double[]{30.0866, 31.3220});
         RECOGNIZED_ADDRESS_COORDS.put("cairo", new double[]{30.0444, 31.2357});
     }
+    private record ItemFingerprint(int itemId, int quantity) {}
+
+    private record RequestFingerprint(
+            int restaurantId,
+            List<ItemFingerprint> items,
+            String cleanAddress,
+            String effectiveOrderType,
+            LocalDateTime scheduledTime) {
+        private RequestFingerprint {
+            items = List.copyOf(items);
+        }
+    }
+
+    private record SubmissionRecord(
+            String submissionId,
+            String normalizedUsername,
+            RequestFingerprint request,
+            Order savedOrder,
+            double[] destCoords,
+            boolean profileSyncPending) {
+        SubmissionRecord withProfileSyncPending(boolean pending) {
+            return new SubmissionRecord(
+                    submissionId,
+                    normalizedUsername,
+                    request,
+                    savedOrder,
+                    destCoords,
+                    pending);
+        }
+    }
+
+    private final ConcurrentHashMap<String, SubmissionRecord> completedSubmissions =
+            new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Object> submissionLocks =
+            new ConcurrentHashMap<>();
+    private volatile String lastCheckoutWarning;
 
     public CustomerServices() {
         this(new RestaurantRepository(), new OrderRepository(), new UserRepository());
@@ -324,6 +368,19 @@ public final class CustomerServices {
         double total = ShoppingCart.roundMoney(strategy.calculateFinalPrice(subtotal, distance));
         return new Quote(subtotal, ShoppingCart.roundMoney(total - subtotal), total);
     }
+    public String getLastCheckoutWarning() {
+        return lastCheckoutWarning;
+    }
+
+    public String consumeLastCheckoutWarning() {
+        String warning = lastCheckoutWarning;
+        lastCheckoutWarning = null;
+        return warning;
+    }
+
+    public String consumeLastAddressUpdateWarning() {
+        return consumeLastCheckoutWarning();
+    }
     public Order checkout(User customer, ShoppingCart.Snapshot cart, String address) {
         return checkout(customer, cart, address, "Standard", null);
     }
@@ -334,43 +391,207 @@ public final class CustomerServices {
             String address,
             String orderType,
             LocalDateTime scheduledTime) {
-        requireCustomer(customer);
-        if (cart == null || cart.restaurant() == null || cart.items().isEmpty())
-            throw new IllegalArgumentException("Your cart is empty.");
-        restaurantRepository.syncFromDatabase();
-        Restaurant targetRestaurant = restaurantRepository.findById(cart.restaurant().getId());
-        if (targetRestaurant == null || !targetRestaurant.isOpen())
-            throw new IllegalArgumentException("The restaurant is no longer available.");
-        List<org.example.fooddelivery.domain.OrderItem> currentItems = new ArrayList<>();
-        for (org.example.fooddelivery.domain.OrderItem requested : cart.items()) {
-            if (requested == null || requested.getMenuItem() == null || requested.getQuantity() <= 0)
-                throw new IllegalArgumentException("Invalid cart item or quantity.");
-            org.example.fooddelivery.domain.MenuItem current = targetRestaurant.getMenu().stream()
-                    .filter(item -> item.getId() == requested.getMenuItem().getId())
-                    .findFirst().orElseThrow(() -> new IllegalArgumentException("An item was removed from the menu."));
-            if (!current.isAvailable())
-                throw new IllegalArgumentException("'" + current.getName() + "' is no longer available.");
-            if (!Double.isFinite(current.getPrice()) || current.getPrice() < 0
-                    || Double.compare(current.getPrice(), requested.getMenuItem().getPrice()) != 0)
-                throw new IllegalArgumentException("A menu price changed. Review your cart before checkout.");
-            currentItems.add(new org.example.fooddelivery.domain.OrderItem(current, requested.getQuantity()));
-        }
-        double distance = calculateDeliveryDistance(customer, targetRestaurant, address);
-        if ("Express".equalsIgnoreCase(orderType)) {
-            return orders.createExpressOrder(
-                    customer, targetRestaurant, currentItems, distance, address);
-        }
-        if ("Scheduled".equalsIgnoreCase(orderType)) {
-            return orders.createScheduledOrder(
-                    customer, targetRestaurant, currentItems, distance, address, scheduledTime);
-        }
-        return orders.createOrder(
+        return checkout(
                 customer,
-                targetRestaurant,
-                currentItems,
-                distance,
+                cart,
                 address,
-                new NormalPricingStrategy());
+                orderType,
+                scheduledTime,
+                cart != null ? cart.submissionId() : null);
+    }
+
+    public Order checkout(
+            User customer,
+            ShoppingCart.Snapshot cart,
+            String address,
+            String orderType,
+            LocalDateTime scheduledTime,
+            String submissionId) {
+        requireCustomer(customer);
+        if (cart == null || cart.restaurant() == null || cart.items() == null || cart.items().isEmpty()) {
+            throw new IllegalArgumentException("Order cannot be empty. Please select at least one item.");
+        }
+        if (!OrderService.isMeaningfulAddress(address)) {
+            throw new IllegalArgumentException("Invalid delivery address.");
+        }
+
+        List<ItemFingerprint> itemFingerprints = new ArrayList<>(cart.items().size());
+        for (OrderItem cartItem : cart.items()) {
+            if (cartItem == null || cartItem.getMenuItem() == null) {
+                throw new IllegalArgumentException("Invalid menu item found in the order.");
+            }
+            if (cartItem.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Quantity must be greater than zero.");
+            }
+            MenuItem snapshotItem = cartItem.getMenuItem();
+            if (!Double.isFinite(snapshotItem.getPrice()) || snapshotItem.getPrice() <= 0) {
+                throw new IllegalArgumentException("Invalid item price.");
+            }
+            itemFingerprints.add(new ItemFingerprint(snapshotItem.getId(), cartItem.getQuantity()));
+        }
+
+        String cleanAddress = address.trim();
+        String effectiveType = (orderType == null || orderType.isBlank())
+                ? "STANDARD"
+                : orderType.trim().toUpperCase(Locale.ROOT);
+        LocalDateTime effectiveScheduledTime =
+                "SCHEDULED".equals(effectiveType) ? scheduledTime : null;
+        String normalizedUser = customer.getUsername().trim().toLowerCase(Locale.ROOT);
+        String rawSubmissionId = (submissionId != null && !submissionId.isBlank())
+                ? submissionId.trim()
+                : cart.submissionId();
+        String effectiveSubmissionId = (rawSubmissionId != null && !rawSubmissionId.isBlank())
+                ? rawSubmissionId.trim()
+                : UUID.randomUUID().toString();
+
+        RequestFingerprint currentFingerprint = new RequestFingerprint(
+                cart.restaurant().getId(),
+                itemFingerprints,
+                cleanAddress,
+                effectiveType,
+                effectiveScheduledTime);
+
+        Object lock = submissionLocks.computeIfAbsent(effectiveSubmissionId, k -> new Object());
+        synchronized (lock) {
+            SubmissionRecord existing = completedSubmissions.get(effectiveSubmissionId);
+            if (existing != null) {
+                if (!existing.normalizedUsername().equals(normalizedUser)) {
+                    throw new SecurityException("Submission ID belongs to another customer.");
+                }
+                if (!existing.request().equals(currentFingerprint)) {
+                    throw new IllegalArgumentException(
+                            "Submission ID '" + effectiveSubmissionId
+                                    + "' cannot be reused with conflicting checkout details.");
+                }
+                lastCheckoutWarning = null;
+                Order persisted = orderRepository.findById(existing.savedOrder().getOrderID());
+                Order resultOrder = persisted != null ? persisted : existing.savedOrder();
+                if (existing.profileSyncPending()
+                        && resultOrder.getOrderStatus() != OrderStatus.CANCELLED
+                        && resultOrder.getOrderStatus() != OrderStatus.DELIVERED) {
+                    boolean synced = tryUpdateCustomerProfileAfterCheckout(
+                            customer, cleanAddress, existing.destCoords(), resultOrder);
+                    if (synced) {
+                        completedSubmissions.put(
+                                effectiveSubmissionId,
+                                existing.withProfileSyncPending(false));
+                    }
+                }
+                return resultOrder;
+            }
+
+            restaurantRepository.syncFromDatabase();
+            Restaurant currentRestaurant = restaurantRepository.findById(cart.restaurant().getId());
+            if (currentRestaurant == null) {
+                throw new IllegalArgumentException("Selected restaurant is no longer available.");
+            }
+            if (!currentRestaurant.isOpen()) {
+                throw new IllegalArgumentException("Cannot place order: Restaurant is currently closed.");
+            }
+
+            List<MenuItem> liveMenu = currentRestaurant.getMenu();
+            if (liveMenu == null || liveMenu.isEmpty()) {
+                throw new IllegalArgumentException("Restaurant menu is currently unavailable.");
+            }
+
+            List<OrderItem> validatedItems = new ArrayList<>();
+            for (OrderItem cartItem : cart.items()) {
+                MenuItem snapshotItem = cartItem.getMenuItem();
+                MenuItem liveItem = null;
+                for (MenuItem m : liveMenu) {
+                    if (m != null && m.getId() == snapshotItem.getId()) {
+                        liveItem = m;
+                        break;
+                    }
+                }
+                if (liveItem == null) {
+                    throw new IllegalArgumentException(
+                            "Item '" + snapshotItem.getName() + "' was removed from the menu.");
+                }
+                if (!liveItem.isAvailable()) {
+                    throw new IllegalArgumentException(
+                            "Item '" + liveItem.getName() + "' is currently unavailable.");
+                }
+                if (Double.compare(liveItem.getPrice(), snapshotItem.getPrice()) != 0
+                        || !Objects.equals(liveItem.getName(), snapshotItem.getName())) {
+                    throw new IllegalStateException(
+                            "Price or details for '" + liveItem.getName() + "' changed. Please update your cart.");
+                }
+                validatedItems.add(new OrderItem(liveItem, cartItem.getQuantity()));
+            }
+
+            lastCheckoutWarning = null;
+            double[] destCoords = resolveDestinationCoordinates(customer, cleanAddress);
+            double distance = calculateDeliveryDistance(customer, currentRestaurant, cleanAddress);
+
+            Order createdOrder;
+            if ("EXPRESS".equals(effectiveType)) {
+                createdOrder = orders.createExpressOrder(
+                        customer, currentRestaurant, validatedItems, distance, cleanAddress);
+            } else if ("SCHEDULED".equals(effectiveType)) {
+                createdOrder = orders.createScheduledOrder(
+                        customer, currentRestaurant, validatedItems, distance, cleanAddress, scheduledTime);
+            } else {
+                createdOrder = orders.createOrder(
+                        customer,
+                        currentRestaurant,
+                        validatedItems,
+                        distance,
+                        cleanAddress,
+                        new NormalPricingStrategy());
+            }
+
+            boolean profileSyncPending = false;
+            if (!cleanAddress.equals(customer.getAddress())) {
+                boolean synced = tryUpdateCustomerProfileAfterCheckout(
+                        customer, cleanAddress, destCoords, createdOrder);
+                profileSyncPending = !synced;
+            }
+
+            completedSubmissions.put(
+                    effectiveSubmissionId,
+                    new SubmissionRecord(
+                            effectiveSubmissionId,
+                            normalizedUser,
+                            currentFingerprint,
+                            createdOrder,
+                            destCoords,
+                            profileSyncPending));
+            return createdOrder;
+        }
+    }
+
+    private boolean tryUpdateCustomerProfileAfterCheckout(
+            User customer,
+            String cleanAddress,
+            double[] destCoords,
+            Order createdOrder) {
+        Double newLat = destCoords != null ? destCoords[0] : null;
+        Double newLon = destCoords != null ? destCoords[1] : null;
+        User draft = new User(
+                customer.getUsername(),
+                customer.getPassword(),
+                customer.getRole(),
+                customer.getFullName(),
+                customer.getPhone(),
+                newLat,
+                newLon);
+        draft.setAddress(cleanAddress);
+        try {
+            if (users != null) {
+                users.updateUser(draft);
+            }
+            customer.setAddress(cleanAddress);
+            customer.setLatitude(newLat);
+            customer.setLongitude(newLon);
+            return true;
+        } catch (RuntimeException profileEx) {
+            lastCheckoutWarning = "Order #" + createdOrder.getOrderID()
+                    + " was placed successfully, but your default profile address could not be updated. "
+                    + "You can update it in Profile settings.";
+            LOGGER.log(Level.WARNING, lastCheckoutWarning, profileEx);
+            return false;
+        }
     }
 
 }

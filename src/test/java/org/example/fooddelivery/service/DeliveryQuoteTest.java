@@ -164,5 +164,78 @@ class DeliveryQuoteTest {
         assertEquals(0, notifications.get());
         verifyNoInteractions(restaurants, orders, users);
     }
+    @Test void quoteAndCheckoutUseTheSameUnroundedDeliveryZoneBoundary() {
+        Restaurant boundary = new Restaurant(88, "Boundary", true, "Food", 0.0, 0.0);
+        MenuItem boundaryItem = new MenuItem(88, item.getName(), item.getPrice(), item.isAvailable());
+        boundary.addMenuItem(boundaryItem);
+        restaurants.createRestaurant(boundary);
+        ShoppingCart edgeCart = new ShoppingCart();
+        edgeCart.add(boundary, boundaryItem, 2);
+        customer.setAddress("Stored pin");
+        customer.setLongitude(0.0);
+        for (double km : new double[]{14.9999, 15.004}) {
+            customer.setLatitude(Math.toDegrees(km / 6371.0));
+            double actual = CustomerServices.calculateDeliveryDistance(customer, boundary, "Stored pin");
+            if (km < 15) {
+                assertTrue(actual < 15);
+                assertTrue(service.quote(edgeCart, customer, "Standard").total() > 40);
+                assertNotNull(service.checkout(customer, edgeCart.checkoutSnapshot("Stored pin"), "Stored pin"));
+            } else {
+                assertTrue(actual > 15 && actual < 15.005);
+                assertEquals(15.0, ShoppingCart.roundMoney(actual));
+                assertThrows(CustomerServices.QuoteUnavailableException.class,
+                        () -> service.quote(edgeCart, customer, "Standard"));
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.checkout(customer, edgeCart.snapshot(), "Stored pin"));
+            }
+        }
+        customer.setLatitude(Math.nextDown(Math.toDegrees(15.0 / 6371.0)));
+        double atBoundary = CustomerServices.calculateDeliveryDistance(customer, boundary, "Stored pin");
+        assertEquals(15.0, atBoundary, 1e-12);
+        assertTrue(atBoundary <= 15.0);
+        assertDoesNotThrow(() -> service.quote(edgeCart, customer, "Standard"));
+    }
+
+    @Test void validPreviewDoesNotBypassAuthoritativeCheckoutMenuAndRestaurantValidation() {
+        service.quote(cart, customer, "Standard");
+        ShoppingCart.Snapshot snapshot = cart.checkoutSnapshot("Nablus");
+        restaurant.setOpen(false);
+        assertThrows(IllegalArgumentException.class, () -> service.checkout(customer, snapshot, "Nablus"));
+        restaurant.setOpen(true);
+        restaurant.getMenu().removeIf(menuItem -> menuItem.getId() == item.getId());
+        restaurant.addMenuItem(new MenuItem(item.getId(), item.getName(), item.getPrice(), false));
+        assertThrows(IllegalArgumentException.class, () -> service.checkout(customer, snapshot, "Nablus"));
+        restaurant.getMenu().removeIf(menuItem -> menuItem.getId() == item.getId());
+        restaurant.addMenuItem(new MenuItem(item.getId(), item.getName(), 21, true));
+        assertThrows(IllegalStateException.class, () -> service.checkout(customer, snapshot, "Nablus"));
+        verify(orders, never()).allocateOrderId();
+        verify(orders, never()).insertOrder(any());
+        verify(users, never()).updateUser(any());
+    }
+
+    @Test
+    void testValidScheduledQuoteDoesNotAuthorizePastDeliveryTime() {
+        var snapshot = cart.checkoutSnapshot("Nablus", "Scheduled", LocalDateTime.now().minusHours(1));
+
+        assertEquals(service.quote(cart, customer, "Standard"), service.quote(cart, customer, "Scheduled"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.checkout(customer, snapshot, "Nablus", "Scheduled", LocalDateTime.now().minusHours(1)));
+        verify(orders, never()).allocateOrderId();
+        verify(orders, never()).insertOrder(any());
+    }
+
+    @Test
+    void testValidSmallQuoteDoesNotAuthorizeBelowMinimumCheckout() {
+        MenuItem cheap = new MenuItem(50, "Water", 5, true);
+        restaurant.addMenuItem(cheap);
+        ShoppingCart small = new ShoppingCart();
+        small.add(restaurant, cheap, 1);
+
+        assertEquals(5.75, service.quote(small, customer, "Standard").total());
+        assertThrows(IllegalArgumentException.class,
+                () -> service.checkout(customer, small.checkoutSnapshot("Nablus"), "Nablus"));
+        verify(orders, never()).allocateOrderId();
+        verify(orders, never()).insertOrder(any());
+    }
 
 }
