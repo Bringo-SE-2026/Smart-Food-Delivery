@@ -12,6 +12,7 @@ import javafx.stage.Stage;
 import netscape.javascript.JSObject;
 
 import java.net.URL;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 public class MapDialogController implements Initializable {
@@ -19,11 +20,13 @@ public class MapDialogController implements Initializable {
     @FXML private WebView webView;
     @FXML private Button confirmButton;
     @FXML private Label statusLabel;
+    @FXML private Label headingLabel;
 
     private Stage dialogStage;
     private Double latitude = null;
     private Double longitude = null;
     private boolean confirmed = false;
+    private final JavaBridge bridge = new JavaBridge();
 
     public void setDialogStage(Stage dialogStage) {
         this.dialogStage = dialogStage;
@@ -41,10 +44,36 @@ public class MapDialogController implements Initializable {
         return longitude;
     }
 
+    public void configureRestaurantLocation(Double lat, Double lng) {
+        if (headingLabel != null) headingLabel.setText("Select Restaurant Location");
+        if (statusLabel != null) statusLabel.setText("Click the restaurant's location on the map, then confirm.");
+        if (validCoordinates(lat, lng)) {
+            latitude = lat;
+            longitude = lng;
+            if (confirmButton != null) confirmButton.setDisable(false);
+            showSelectedLocation();
+        }
+    }
+
+    private static boolean validCoordinates(Double lat, Double lng) {
+        return lat != null && lng != null && Double.isFinite(lat) && Double.isFinite(lng)
+                && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+    }
+
+    private void showSelectedLocation() {
+        if (webView == null || !validCoordinates(latitude, longitude)
+                || webView.getEngine().getLoadWorker().getState() != Worker.State.SUCCEEDED) return;
+        try {
+            webView.getEngine().executeScript(String.format(Locale.US,
+                    "setSelectedLocation(%.10f, %.10f)", latitude, longitude));
+        } catch (RuntimeException ex) {
+            if (statusLabel != null) statusLabel.setText("Map unavailable. You can cancel and enter coordinates manually.");
+        }
+    }
+
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         WebEngine webEngine = webView.getEngine();
-
 
         webEngine.setJavaScriptEnabled(true);
         webEngine.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
@@ -53,38 +82,33 @@ public class MapDialogController implements Initializable {
             if (newState == Worker.State.SUCCEEDED) {
                 try {
                     JSObject window = (JSObject) webEngine.executeScript("window");
-                    window.setMember("javaApp", new JavaBridge());
-                    System.out.println(">>> Map loaded successfully and JavaScript bridge is connected!");
-                } catch (Exception e) {
-                    System.err.println("Error initializing JavaScript bridge: " + e.getMessage());
+                    window.setMember("javaApp", bridge);
+                    showSelectedLocation();
+                } catch (Exception ignored) {
                 }
-            } else if (newState == Worker.State.FAILED) {
-                System.err.println("Failed to load map HTML in WebView! Check internet or script links.");
+            } else if (newState == Worker.State.FAILED && statusLabel != null) {
+                statusLabel.setText("Could not load map tiles. Please check your network connection.");
             }
         });
 
-        webEngine.setOnError(event -> System.err.println("WebView Error: " + event.getMessage()));
-
-
         URL mapUrl = getClass().getResource("/org/example/fooddelivery/map.html");
-
-        if (mapUrl == null) {
-            mapUrl = getClass().getResource("/org.example.fooddelivery/map.html");
-        }
         if (mapUrl == null) {
             mapUrl = getClass().getResource("/map.html");
         }
 
         if (mapUrl != null) {
-            System.out.println(">>> Found map.html at: " + mapUrl.toExternalForm());
             webEngine.load(mapUrl.toExternalForm());
-        } else {
-            System.err.println("CRITICAL ERROR: map.html not found! Please check the resources folder structure.");
+        } else if (statusLabel != null) {
+            statusLabel.setText("Map resource is unavailable.");
         }
     }
 
     @FXML
     public void handleConfirm() {
+        if (!validCoordinates(latitude, longitude)) {
+            if (statusLabel != null) statusLabel.setText("Select a valid location before confirming.");
+            return;
+        }
         this.confirmed = true;
         if (dialogStage != null) {
             dialogStage.close();
@@ -102,6 +126,10 @@ public class MapDialogController implements Initializable {
     public class JavaBridge {
         public void setLocation(double lat, double lng) {
             Platform.runLater(() -> {
+                if (!validCoordinates(lat, lng)) {
+                    if (statusLabel != null) statusLabel.setText("That location is outside the valid coordinate range.");
+                    return;
+                }
                 latitude = lat;
                 longitude = lng;
 
@@ -110,10 +138,8 @@ public class MapDialogController implements Initializable {
                 }
 
                 if (statusLabel != null) {
-                    statusLabel.setText(String.format("Location pinned: %.4f, %.4f", lat, lng));
+                    statusLabel.setText(String.format(Locale.US, "Location pinned: %.4f, %.4f", lat, lng));
                 }
-
-                System.out.println(String.format(">>> [SUCCESS] Pin placed at: Latitude=%.5f, Longitude=%.5f", lat, lng));
             });
         }
     }
