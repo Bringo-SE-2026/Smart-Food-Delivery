@@ -25,15 +25,18 @@ public class MyOrdersController extends CustomerPageController {
             detailAddress,
             detailPayment,
             detailType;
-    @FXML private Label subtotalValue, deliveryValue, totalValue, emptyDetailLabel;
+    @FXML private Label subtotalValue, deliveryValue, adjustmentLabel, adjustmentValue, totalValue, emptyDetailLabel;
+    @FXML private HBox adjustmentRow;
     @FXML private VBox orderDetail, orderItems;
     @FXML private Button cancelOrderButton;
     private List<Order> orders = List.of();
-    private boolean loading, cancellationArmed;
+    private final MyOrdersState viewState = new MyOrdersState();
+    private boolean cancellationArmed;
     private Integer preferredId;
 
     @FXML
     private void initialize() {
+        cancelOrderButton.setDisable(true);
         statusFilter.getItems().setAll("All orders", "Active", "Delivered", "Cancelled");
         statusFilter.setValue("All orders");
         statusFilter.valueProperty().addListener((o, a, b) -> filter());
@@ -86,48 +89,52 @@ public class MyOrdersController extends CustomerPageController {
 
     @Override
     protected void onSessionReady() {
+        viewState.invalidateRefresh();
         details(null);
         handleRefresh();
     }
 
+    @Override
+    public void dispose() {
+        viewState.invalidateRefresh();
+        super.dispose();
+    }
+
     public void showPlacedOrder(int id) {
-        preferredId = id;
-        feedbackLabel.setText("Order #" + id + " placed successfully.");
-        if (!loading) filter();
+        showPlacedOrder(id, null);
     }
 
     public void showPlacedOrder(int id, String warning) {
-        showPlacedOrder(id);
-        if (warning != null && !warning.isBlank()) feedbackLabel.setText(warning);
+        preferredId = id;
+        viewState.showCheckout(id, warning);
+        feedbackLabel.setText(viewState.feedback());
+        if (!viewState.isLoading()) filter();
     }
 
     @FXML
     public void handleRefresh() {
-        if (loading || isMutating()) return;
+        if (viewState.isLoading() || isMutating()) return;
         Order selected = ordersList.getSelectionModel().getSelectedItem();
-        if (selected != null) preferredId = selected.getOrderID();
-        loading = true;
+        if (selected != null && preferredId == null) preferredId = selected.getOrderID();
+        MyOrdersState.Refresh refresh = viewState.beginRefresh();
+        CustomerSession currentSession = session;
         cancelOrderButton.setDisable(true);
-        feedbackLabel.setText("");
         read(
-                () -> session.services().customerOrders().list(session.user()),
+                () -> currentSession.services().customerOrders().list(currentSession.user()),
                 result -> {
-                    loading = false;
+                    if (!viewState.refreshSucceeded(refresh, result.isEmpty())) return;
                     orders = List.copyOf(result);
                     stats();
                     filter();
-                    if (!feedbackLabel.getText().contains("placed successfully"))
-                        feedbackLabel.setText(
-                                orders.isEmpty()
-                                        ? "No orders yet. Browse restaurants to get started."
-                                        : "");
+                    feedbackLabel.setText(viewState.feedback());
                 },
                 error -> {
-                    loading = false;
+                    if (!viewState.refreshFailed(
+                            refresh, errorMessage(error, UserErrorMessages.Operation.LOAD))) return;
                     orders = List.of();
                     stats();
                     filter();
-                    feedbackLabel.setText(errorMessage(error));
+                    feedbackLabel.setText(viewState.feedback());
                 });
     }
 
@@ -165,8 +172,9 @@ public class MyOrdersController extends CustomerPageController {
         for (Order order : visible) if (Objects.equals(id, order.getOrderID())) chosen = order;
         if (chosen != null) ordersList.getSelectionModel().select(chosen);
         else if (!visible.isEmpty()) ordersList.getSelectionModel().selectFirst();
-        else details(null);
-        if (!loading) preferredId = null;
+        else ordersList.getSelectionModel().clearSelection();
+        details(ordersList.getSelectionModel().getSelectedItem());
+        if (!viewState.isLoading()) preferredId = null;
     }
 
     private void details(Order order) {
@@ -177,6 +185,7 @@ public class MyOrdersController extends CustomerPageController {
         emptyDetailLabel.setVisible(order == null);
         emptyDetailLabel.setManaged(order == null);
         if (order == null) {
+            cancelOrderButton.setDisable(true);
             cancelOrderButton.setVisible(false);
             cancelOrderButton.setManaged(false);
             return;
@@ -213,9 +222,15 @@ public class MyOrdersController extends CustomerPageController {
             orderItems.getChildren().add(row);
         }
         subtotalValue.setText(money(order.getTotalPrice()));
-        double baseFee = Math.max(0.0, order.getDeliveryDistance() * 1.5 + (order instanceof ExpressOrder exp ? exp.getExpressFee() : 0.0));
-        double diff = order.getFinalPrice() - (order.getTotalPrice() + baseFee);
-        deliveryValue.setText(Math.abs(diff) < 0.005 ? money(baseFee) : money(baseFee) + (diff < 0 ? " (Promo -" + money(Math.abs(diff)) + ")" : " (Peak +" + money(diff) + ")"));
+        deliveryValue.setText(money(order.getDeliveryCharge()));
+        double adjustment = order.getPriceAdjustment();
+        boolean hasAdjustment = Math.abs(adjustment) > 0.005;
+        adjustmentRow.setVisible(hasAdjustment);
+        adjustmentRow.setManaged(hasAdjustment);
+        if (hasAdjustment) {
+            adjustmentLabel.setText(adjustment < 0 ? "Promotional discount" : "Peak-hour adjustment");
+            adjustmentValue.setText((adjustment < 0 ? "- " : "+ ") + money(Math.abs(adjustment)));
+        }
         totalValue.setText(money(order.getFinalPrice()));
         detailAddress.setText(order.getDeliveryAddress());
         detailAddress.setNodeOrientation(
@@ -232,24 +247,24 @@ public class MyOrdersController extends CustomerPageController {
         boolean pending = order.getOrderStatus() == OrderStatus.PENDING;
         cancelOrderButton.setVisible(pending);
         cancelOrderButton.setManaged(pending);
-        cancelOrderButton.setDisable(loading);
+        cancelOrderButton.setDisable(!viewState.canCancel(order, isMutating()));
     }
 
     @FXML
     private void handleCancelOrder() {
         Order selected = ordersList.getSelectionModel().getSelectedItem();
-        if (selected == null || isMutating() || loading) return;
+        if (!viewState.canCancel(selected, isMutating())) return;
         if (!cancellationArmed) {
             cancellationArmed = true;
             cancelOrderButton.setText("Confirm cancellation");
-            feedbackLabel.setText(
-                    "Cancel order #"
-                            + selected.getOrderID()
-                            + "? Click Confirm cancellation to continue.");
+            viewState.showMessage("Cancel order #" + selected.getOrderID()
+                    + "? Click Confirm cancellation to continue.");
+            feedbackLabel.setText(viewState.feedback());
             return;
         }
         int id = selected.getOrderID();
-        feedbackLabel.setText("");
+        viewState.showMessage("");
+        feedbackLabel.setText(viewState.feedback());
         mutate(
                 cancelOrderButton,
                 () -> session.services().customerOrders().cancel(session.user(), id),
@@ -258,13 +273,15 @@ public class MyOrdersController extends CustomerPageController {
                     preferredId = id;
                     stats();
                     filter();
-                    feedbackLabel.setText("Order #" + id + " cancelled.");
+                    viewState.showMessage("Order #" + id + " cancelled.");
+                    feedbackLabel.setText(viewState.feedback());
                 },
                 error -> {
                     cancellationArmed = false;
                     cancelOrderButton.setText("Cancel order");
                     cancelOrderButton.setDisable(true);
-                    feedbackLabel.setText(errorMessage(error));
+                    viewState.showError(errorMessage(error, UserErrorMessages.Operation.SAVE));
+                    feedbackLabel.setText(viewState.feedback());
                 });
     }
 

@@ -601,19 +601,19 @@ public final class CustomerServices {
     }
     public List<Notification> notifications(User customer) {
         requireCustomer(customer);
-        return NotificationRepository.shared().findForRecipient(
+        return orderRepository.notifications().findForRecipient(
                 NotificationRepository.customerRecipient(customer.getUsername()));
     }
 
     public void markNotificationsRead(User customer, Collection<String> ids) {
         requireCustomer(customer);
-        NotificationRepository.shared().markRead(
+        orderRepository.notifications().markRead(
                 NotificationRepository.customerRecipient(customer.getUsername()), ids);
     }
 
     public Runnable watchNotifications(User customer, Runnable changed) {
         requireCustomer(customer);
-        return NotificationRepository.shared().subscribe(
+        return orderRepository.notifications().subscribe(
                 NotificationRepository.customerRecipient(customer.getUsername()), changed);
     }
 
