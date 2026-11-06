@@ -1,0 +1,128 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.ManagerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ManagerDriversController">
+    <left>
+        <ManagerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="16" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="5" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Delivery Drivers Fleet" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Manage delivery drivers and vehicle capabilities." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="12">
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="truck" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="totalDriversValue" text="0" styleClass="stat-number"/>
+                        <Label text="Total drivers" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card,stat-complete">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="check" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="availableDriversValue" text="0" styleClass="stat-number"/>
+                        <Label text="Available now" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="clock" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="busyDriversValue" text="0" styleClass="stat-number"/>
+                        <Label text="Busy on delivery" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+            </HBox>
+            <SplitPane fx:id="driversSplit" dividerPositions="0.45" VBox.vgrow="ALWAYS" styleClass="orders-split">
+                <items>
+                    <VBox minWidth="250" spacing="10">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label text="Fleet Directory" styleClass="section-heading" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Button fx:id="newDriverButton" text="New Driver" onAction="#handleNewDriver" styleClass="text-button">
+                                <graphic>
+                                    <UiIcon name="plus" size="15"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+                        <HBox spacing="8">
+                            <TextField fx:id="searchDriverField" promptText="Search driver name or ID..." HBox.hgrow="ALWAYS" styleClass="search-field"/>
+                            <ComboBox fx:id="typeFilterCombo" prefWidth="135" styleClass="filter-combo"/>
+                        </HBox>
+                        <ListView fx:id="driversList" VBox.vgrow="ALWAYS" styleClass="order-list"/>
+                    </VBox>
+                    <BorderPane minWidth="320" styleClass="receipt-panel">
+                        <center>
+                            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="receipt-scroll">
+                                <VBox spacing="15" styleClass="receipt-content">
+                                    <Label text="DRIVER DETAILS" styleClass="eyebrow"/>
+                                    <VBox spacing="10" styleClass="manager-action-box">
+                                        <HBox spacing="10">
+                                            <VBox spacing="4" prefWidth="100">
+                                                <Label text="DRIVER ID" styleClass="form-label"/>
+                                                <TextField fx:id="driverIdField" promptText="e.g. 5" styleClass="form-field"/>
+                                            </VBox>
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="DRIVER NAME" styleClass="form-label"/>
+                                                <TextField fx:id="driverNameField" promptText="Full Name" styleClass="form-field"/>
+                                            </VBox>
+                                        </HBox>
+                                        <HBox spacing="10" alignment="CENTER_LEFT">
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="VEHICLE TYPE" styleClass="form-label"/>
+                                                <ComboBox fx:id="driverTypeCombo" maxWidth="Infinity" styleClass="filter-combo"/>
+                                            </VBox>
+                                            <CheckBox fx:id="driverAvailableCheck" text="Available" selected="true"/>
+                                        </HBox>
+                                        <HBox spacing="10">
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="CURRENT DISTANCE (KM)" styleClass="form-label"/>
+                                                <TextField fx:id="driverDistanceField" promptText="e.g. 3.5" styleClass="form-field"/>
+                                            </VBox>
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="ESTIMATED TIME / ETA (MIN)" styleClass="form-label"/>
+                                                <TextField fx:id="driverEtaField" promptText="e.g. 9.0" styleClass="form-field"/>
+                                            </VBox>
+                                        </HBox>
+                                        <VBox fx:id="maxDistanceBox" spacing="4">
+                                            <Label text="MAX DELIVERY DISTANCE (KM)" styleClass="form-label"/>
+                                            <TextField fx:id="maxDistanceField" promptText="e.g. 5.0 for Bicycle, 15.0 for Motorcycle" styleClass="form-field"/>
+                                        </VBox>
+                                        <VBox fx:id="maxItemsBox" spacing="4">
+                                            <Label text="MAX ORDER ITEMS CAPACITY" styleClass="form-label"/>
+                                            <TextField fx:id="maxItemsField" promptText="e.g. 20" styleClass="form-field"/>
+                                        </VBox>
+                                        <HBox fx:id="electricBox" spacing="10">
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="BATTERY (%)" styleClass="form-label"/>
+                                                <TextField fx:id="batteryField" promptText="0 - 100" styleClass="form-field"/>
+                                            </VBox>
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="MAX FULL RANGE (KM)" styleClass="form-label"/>
+                                                <TextField fx:id="maxRangeField" promptText="e.g. 100.0" styleClass="form-field"/>
+                                            </VBox>
+                                        </HBox>
+                                        <Label fx:id="ruleSummaryLabel" styleClass="payment-note" wrapText="true" maxWidth="Infinity"/>
+                                        <Button fx:id="saveDriverButton" text="Save Driver" onAction="#handleSaveDriver" maxWidth="Infinity" prefHeight="40" styleClass="primary-button"/>
+                                    </VBox>
+                                </VBox>
+                            </ScrollPane>
+                        </center>
+                    </BorderPane>
+                </items>
+            </SplitPane>
+            <Label fx:id="feedbackLabel" wrapText="true" maxWidth="Infinity" styleClass="feedback" minHeight="24"/>
+        </VBox>
+    </center>
+</BorderPane>
