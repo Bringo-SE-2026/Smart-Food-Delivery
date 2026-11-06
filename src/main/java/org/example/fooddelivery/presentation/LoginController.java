@@ -1,6 +1,8 @@
 package org.example.fooddelivery.presentation;
 
 import javafx.event.ActionEvent;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -33,6 +35,7 @@ public class LoginController implements Initializable {
     @FXML private Label errorLabel;
 
     private AuthService authService;
+    private boolean authenticating;
 
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
@@ -69,6 +72,9 @@ public class LoginController implements Initializable {
 
     @FXML
     public void handleSignIn(ActionEvent event) {
+        if (authenticating) {
+            return;
+        }
         String username = (usernameField != null && usernameField.getText() != null)
                 ? usernameField.getText().trim()
                 : "";
@@ -79,56 +85,90 @@ public class LoginController implements Initializable {
             return;
         }
 
-        try {
-            User loggedInUser = authService.login(username, password);
+        Node source = event != null && event.getSource() instanceof Node n ? n : usernameField;
+        if (!Platform.isFxApplicationThread()) {
+            try {
+                User loggedInUser = authService.login(username, password);
+                if (loggedInUser != null) {
+                    if (errorLabel != null) {
+                        errorLabel.setText("");
+                    }
+                    navigateToNextScreen(source, loggedInUser);
+                } else {
+                    showError("Invalid username or password.");
+                }
+            } catch (Exception e) {
+                LOGGER.log(Level.WARNING, "Login failed for user: {0}", username);
+                showError(UserErrorMessages.message(e, UserErrorMessages.Operation.SIGN_IN));
+            }
+            return;
+        }
 
+        authenticating = true;
+        if (source != null) {
+            source.setDisable(true);
+        }
+        Task<User> loginTask = new Task<>() {
+            @Override
+            protected User call() {
+                return authService.login(username, password);
+            }
+        };
+        loginTask.setOnSucceeded(ev -> {
+            authenticating = false;
+            if (source != null) {
+                source.setDisable(false);
+            }
+            User loggedInUser = loginTask.getValue();
             if (loggedInUser != null) {
                 if (errorLabel != null) {
                     errorLabel.setText("");
                 }
-                navigateToNextScreen(event, loggedInUser);
+                navigateToNextScreen(source, loggedInUser);
             } else {
                 showError("Invalid username or password.");
             }
-        } catch (Exception e) {
+        });
+        loginTask.setOnFailed(ev -> {
+            authenticating = false;
+            if (source != null) {
+                source.setDisable(false);
+            }
+            Throwable e = loginTask.getException();
             LOGGER.log(Level.WARNING, "Login failed for user: {0}", username);
             showError(UserErrorMessages.message(e, UserErrorMessages.Operation.SIGN_IN));
-        }
+        });
+        Thread thread = new Thread(loginTask, "bringo-auth-login");
+        thread.setDaemon(true);
+        thread.start();
     }
 
 
-    private void navigateToNextScreen(ActionEvent event, User user) {
-        String fxmlPath;
-        String title;
-
-        if (user.getRole() != null && user.getRole().name().equalsIgnoreCase("CUSTOMER")) {
-            fxmlPath = "/org/example/fooddelivery/BringoHome.fxml";
-            title = "Bringo - Home";
-        } else {
-            fxmlPath = "/org/example/fooddelivery/manager_dashboard.fxml";
-            title = "Food Delivery - Manager";
+    private void navigateToNextScreen(Node source, User user) {
+        Node targetNode = (source != null && source.getScene() != null)
+                ? source
+                : (usernameField != null && usernameField.getScene() != null ? usernameField : errorLabel);
+        if (targetNode == null || targetNode.getScene() == null) {
+            return;
         }
-
-        URL screenUrl = getClass().getResource(fxmlPath);
-        if (screenUrl != null) {
+        boolean isManager = user.getRole() == org.example.fooddelivery.domain.Role.Manger;
+        if (!isManager) {
+            if (user.getRole() == null) {
+                user.setRole(org.example.fooddelivery.domain.Role.Customer);
+            }
             try {
-                FXMLLoader loader = new FXMLLoader(screenUrl);
-                Parent root = loader.load();
-
-                if (loader.getController() instanceof CustomerDashboardController controller) {
-                    controller.setCurrentUser(user);
-                }
-                Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-                stage.setTitle(title);
-                stage.setScene(new Scene(root, 900, 550));
-                stage.show();
-            } catch (IOException e) {
-                LOGGER.log(Level.SEVERE, "Failed to load dashboard screen: " + fxmlPath, e);
+                CustomerNavigation.home(targetNode, user);
+            } catch (Throwable e) {
+                LOGGER.log(Level.SEVERE, "Failed to load customer home", e);
                 showError("Failed to load dashboard.");
             }
         } else {
-            LOGGER.log(Level.INFO, "Login successful for {0}. Next screen ({1}) not created yet.",
-                    new Object[]{user.getUsername(), fxmlPath});
+            try {
+                ManagerNavigation.dashboard(targetNode, user);
+            } catch (Throwable e) {
+                LOGGER.log(Level.SEVERE, "Failed to load manager dashboard", e);
+                showError("Failed to load dashboard.");
+            }
         }
     }
 

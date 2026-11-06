@@ -8,13 +8,19 @@ import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -46,6 +52,7 @@ public class CustomerDashboardController extends CustomerPageController implemen
 
     @FXML private ToggleGroup categoryGroup;
     @FXML private ToggleButton categoryAll;
+    @FXML private FlowPane homeRestaurantGrid;
 
     @FXML private Pane restaurantCard1;
     @FXML private Label restaurantName1;
@@ -116,7 +123,12 @@ public class CustomerDashboardController extends CustomerPageController implemen
             locationButton.setText("Your Location");
         }
 
-        if (session != null && activeOrdersCount != null && completedOrdersCount != null) {
+        refreshOrderCounts(user);
+        loadOpenRestaurants();
+    }
+
+    private void refreshOrderCounts(User user) {
+        if (session != null && user != null && activeOrdersCount != null && completedOrdersCount != null) {
             read(
                     () -> session.services().customerOrders().list(user),
                     userOrders -> {
@@ -128,38 +140,42 @@ public class CustomerDashboardController extends CustomerPageController implemen
                                 .count();
                         activeOrdersCount.setText(Long.toString(active));
                         completedOrdersCount.setText(Long.toString(completed));
+                        activeOrdersCount.setTooltip(null);
+                        completedOrdersCount.setTooltip(null);
                     },
-                    err -> {
-                        activeOrdersCount.setText("0");
-                        completedOrdersCount.setText("0");
+                    error -> {
+                        String message = errorMessage(error, UserErrorMessages.Operation.LOAD);
+                        activeOrdersCount.setText("—");
+                        completedOrdersCount.setText("—");
+                        activeOrdersCount.setTooltip(new Tooltip(message));
+                        completedOrdersCount.setTooltip(new Tooltip(message));
                     });
         }
-        loadOpenRestaurants();
     }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         RestaurantRepository repo = new RestaurantRepository();
         restaurantService = new RestaurantService(repo);
-        displayRestaurants(restaurantService.getOpenRestaurants());
+        if (session != null) {
+            loadOpenRestaurants();
+        }
     }
 
     private void loadOpenRestaurants() {
-        if (session != null) {
-            read(
-                    () -> {
+        read(
+                () -> {
+                    if (session != null) {
                         restaurantService = session.services().restaurants();
-                        return restaurantService.getOpenRestaurants();
-                    },
-                    this::displayRestaurants,
-                    e -> {
-                        LOGGER.log(Level.WARNING, "Error loading restaurants", e);
-                        displayRestaurants(new ArrayList<>());
-                        noRestaurantsLabel.setText("Could not load restaurants. Please try again.");
-                    });
-        } else {
-            displayRestaurants(restaurantService.getOpenRestaurants());
-        }
+                    }
+                    return restaurantService.getOpenRestaurants();
+                },
+                this::displayRestaurants,
+                e -> {
+                    LOGGER.log(Level.WARNING, "Error loading restaurants", e);
+                    displayRestaurants(new ArrayList<>());
+                    noRestaurantsLabel.setText(errorMessage(e, UserErrorMessages.Operation.LOAD));
+                });
     }
 
     private void displayRestaurants(List<Restaurant> restaurants) {
@@ -193,10 +209,12 @@ public class CustomerDashboardController extends CustomerPageController implemen
         for (int i = 0; i < cards.length; i++) {
             boolean visible = i < displayedRestaurants.size();
 
-            cards[i].setVisible(visible);
-            cards[i].setManaged(visible);
+            if (cards[i] != null) {
+                cards[i].setVisible(visible);
+                cards[i].setManaged(visible);
+            }
 
-            if (visible) {
+            if (visible && names[i] != null) {
                 Restaurant restaurant = displayedRestaurants.get(i);
 
                 names[i].setText(restaurant.getName());
@@ -217,9 +235,63 @@ public class CustomerDashboardController extends CustomerPageController implemen
             }
         }
 
+        if (homeRestaurantGrid != null) {
+            homeRestaurantGrid.getChildren().removeIf(node -> "dynamic-home-card".equals(node.getUserData()));
+            for (int i = cards.length; i < displayedRestaurants.size(); i++) {
+                Restaurant extra = displayedRestaurants.get(i);
+                VBox extraCard = buildDynamicRestaurantCard(extra);
+                extraCard.setUserData("dynamic-home-card");
+                homeRestaurantGrid.getChildren().add(extraCard);
+            }
+        }
+
         boolean noResults = displayedRestaurants.isEmpty();
         noRestaurantsLabel.setVisible(noResults);
         noRestaurantsLabel.setManaged(noResults);
+    }
+
+    private VBox buildDynamicRestaurantCard(Restaurant restaurant) {
+        VBox card = new VBox(10);
+        card.setPrefWidth(260);
+        card.setMinWidth(220);
+        card.setMaxWidth(260);
+        card.getStyleClass().add("restaurant-card");
+
+        StackPane symbol = new StackPane(new UiIcon("utensils", 22));
+        symbol.getStyleClass().add("restaurant-symbol");
+
+        Label nameLbl = new Label(restaurant.getName());
+        nameLbl.setWrapText(true);
+        nameLbl.setMaxWidth(Double.MAX_VALUE);
+        nameLbl.setMinWidth(0);
+        nameLbl.getStyleClass().add("item-heading");
+
+        String category = restaurant.getCategory() != null ? restaurant.getCategory() : "Uncategorized";
+        Label cuisineLbl = new Label(category);
+        cuisineLbl.getStyleClass().add("muted");
+
+        VBox info = new VBox(4, nameLbl, cuisineLbl);
+        info.setMinWidth(0);
+        HBox.setHgrow(info, Priority.ALWAYS);
+
+        Label badge = new Label("Open");
+        badge.getStyleClass().addAll("status-badge", "status-delivered");
+
+        HBox top = new HBox(12, symbol, info, badge);
+        top.setAlignment(Pos.CENTER_LEFT);
+
+        int count = restaurantService.getAvailableMenu(restaurant.getId()).size();
+        Label availLbl = new Label(count == 1 ? "1 item available" : count + " items available");
+        availLbl.getStyleClass().add("availability-label");
+        availLbl.setMaxWidth(Double.MAX_VALUE);
+
+        Button menuBtn = new Button("View Menu");
+        menuBtn.getStyleClass().add("menu-button");
+        menuBtn.setMaxWidth(Double.MAX_VALUE);
+        menuBtn.setOnAction(e -> openMenuDialog(restaurant));
+
+        card.getChildren().addAll(top, availLbl, menuBtn);
+        return card;
     }
 
     @FXML
@@ -269,6 +341,7 @@ public class CustomerDashboardController extends CustomerPageController implemen
     private void openMenuDialog(Restaurant restaurant) {
         try {
             CustomerNavigation.menu(welcomeLabel, restaurant, currentUser);
+            refreshOrderCounts(currentUser);
         } catch (IOException e) {
             LOGGER.log(Level.WARNING, "Failed to open restaurant menu", e);
             CustomerNavigation.showError(welcomeLabel, "Could not open the restaurant menu. Please try again.");
@@ -316,7 +389,19 @@ public class CustomerDashboardController extends CustomerPageController implemen
             locationButton.setDisable(true);
             Task<String> task = new Task<>() {
                 @Override protected String call() {
-                    return GeocodingService.getAddressFromCoordinates(latitude, longitude);
+                    String resolved = GeocodingService.getAddressFromCoordinates(latitude, longitude);
+                    User draft = new User(
+                            selectedUser.getUsername(),
+                            selectedUser.getPassword(),
+                            selectedUser.getRole(),
+                            selectedUser.getFullName(),
+                            selectedUser.getPhone(),
+                            latitude,
+                            longitude);
+                    draft.setAddress(resolved);
+                    UserRepository repo = session != null ? session.services().users() : new UserRepository();
+                    repo.updateUser(draft);
+                    return resolved;
                 }
             };
             locationTask = task;
@@ -325,9 +410,6 @@ public class CustomerDashboardController extends CustomerPageController implemen
                 selectedUser.setLatitude(latitude);
                 selectedUser.setLongitude(longitude);
                 selectedUser.setAddress(task.getValue());
-                Thread dbThread = new Thread(() -> new UserRepository().updateUser(selectedUser), "bringo-user-save");
-                dbThread.setDaemon(true);
-                dbThread.start();
                 locationButton.setText(task.getValue());
                 locationButton.setTooltip(new Tooltip(task.getValue()));
                 locationButton.setDisable(false);
@@ -338,6 +420,7 @@ public class CustomerDashboardController extends CustomerPageController implemen
                 locationButton.setText("Location unavailable");
                 locationButton.setDisable(false);
                 locationTask = null;
+                locationButton.setTooltip(new Tooltip(UserErrorMessages.message(task.getException(), UserErrorMessages.Operation.LOCATION)));
                 LOGGER.log(Level.WARNING, "Failed to get location address", task.getException());
             });
             Thread thread = new Thread(task, "bringo-location");
@@ -350,13 +433,10 @@ public class CustomerDashboardController extends CustomerPageController implemen
     }
 
     private void cancelLocationLookup() {
-        if (locationTask != null) {
-            locationTask.cancel();
-            locationTask = null;
+        locationTask = null;
+        if (locationButton != null) {
             String address = currentUser == null ? null : currentUser.getAddress();
             locationButton.setText(address == null || address.isBlank() ? "Your Location" : address);
-        }
-        if (locationButton != null) {
             locationButton.setDisable(false);
         }
     }

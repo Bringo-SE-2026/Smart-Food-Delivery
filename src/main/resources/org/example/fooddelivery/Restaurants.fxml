@@ -14,7 +14,7 @@
                     <Label fx:id="subtitleLabel" text="Find your next favorite meal" styleClass="subtitle" wrapText="true"/>
                 </VBox>
                 <HBox spacing="10" alignment="CENTER_RIGHT">
-                    <Button text="Your Location" onAction="#handleHome" styleClass="location-button" fx:id="locationButton" minWidth="165" maxWidth="240" prefHeight="36">
+                    <Button text="Your Location" onAction="#handleLocation" styleClass="location-button" fx:id="locationButton" minWidth="165" maxWidth="240" prefHeight="36">
                         <graphic>
                             <org.example.fooddelivery.presentation.UiIcon name="pin" size="17"/>
                         </graphic>

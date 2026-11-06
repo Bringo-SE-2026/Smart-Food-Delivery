@@ -1,15 +1,23 @@
 package org.example.fooddelivery.presentation;
 
 import javafx.collections.FXCollections;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.domain.User;
 import org.example.fooddelivery.persistence.RestaurantRepository;
+import org.example.fooddelivery.persistence.UserRepository;
+import org.example.fooddelivery.service.GeocodingService;
 import org.example.fooddelivery.service.RestaurantService;
 
 import java.io.IOException;
@@ -37,20 +45,20 @@ public class RestaurantsController extends CustomerPageController {
     private void initialize() {
         sortComboBox.setItems(FXCollections.observableArrayList("Name A–Z", "Name Z–A"));
         sortComboBox.setValue("Name A–Z");
-        applyFilters();
+        if (session != null) {
+            applyFilters();
+        }
     }
 
     @Override
     protected void onSessionReady() {
         currentUser = session.user();
+        restaurantService = session.services().restaurants();
         String address = currentUser == null ? null : currentUser.getAddress();
         locationButton.setText(address == null || address.isBlank() ? "Your Location" : address);
         locationButton.setTooltip(new Tooltip(address == null || address.isBlank()
                 ? "Choose your delivery location on Home." : address));
-        read(() -> session.services().restaurants(), svc -> {
-            restaurantService = svc;
-            applyFilters();
-        }, err -> applyFilters());
+        applyFilters();
     }
 
     @FXML
@@ -66,15 +74,31 @@ public class RestaurantsController extends CustomerPageController {
 
     private void applyFilters() {
         ToggleButton selected = (ToggleButton) categoryGroup.getSelectedToggle();
-        List<Restaurant> restaurants = restaurantService.searchOpenRestaurants(
-                searchField.getText(), selected == null ? "All" : selected.getText());
-        Comparator<Restaurant> names = Comparator.comparing(Restaurant::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-        if ("Name Z–A".equals(sortComboBox.getValue())) names = names.reversed();
-        restaurants.sort(names);
-        restaurantGrid.getChildren().clear();
-        for (Restaurant restaurant : restaurants) restaurantGrid.getChildren().add(card(restaurant));
-        noRestaurantsLabel.setVisible(restaurants.isEmpty());
-        noRestaurantsLabel.setManaged(restaurants.isEmpty());
+        String query = searchField != null ? searchField.getText() : "";
+        String cat = selected == null ? "All" : selected.getText();
+        String sortOrder = sortComboBox != null ? sortComboBox.getValue() : "Name A–Z";
+        read(
+                () -> {
+                    RestaurantService activeService = session != null
+                            ? session.services().restaurants()
+                            : restaurantService;
+                    if (session == null) {
+                        restaurantRepository.syncFromDatabase();
+                    }
+                    List<Restaurant> restaurants = activeService.searchOpenRestaurants(query, cat);
+                    Comparator<Restaurant> names = Comparator.comparing(
+                            Restaurant::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                    if ("Name Z–A".equals(sortOrder)) names = names.reversed();
+                    restaurants.sort(names);
+                    return restaurants;
+                },
+                restaurants -> {
+                    restaurantGrid.getChildren().clear();
+                    for (Restaurant restaurant : restaurants) restaurantGrid.getChildren().add(card(restaurant));
+                    noRestaurantsLabel.setVisible(restaurants.isEmpty());
+                    noRestaurantsLabel.setManaged(restaurants.isEmpty());
+                },
+                this::showError);
     }
 
     private HBox card(Restaurant restaurant) {
@@ -125,8 +149,75 @@ public class RestaurantsController extends CustomerPageController {
         return card;
     }
 
-    private void showError(Exception error) {
+    @FXML
+    private void handleLocation() {
+        if (currentUser == null) return;
+        try {
+            FXMLLoader loader = new FXMLLoader(CustomerNavigation.resource("MapDialog.fxml"));
+            Parent root = loader.load();
+            MapDialogController controller = loader.getController();
+            Stage stage = new Stage();
+            stage.setTitle("Select Delivery Location");
+            stage.setMinWidth(520);
+            stage.setMinHeight(420);
+            stage.setResizable(true);
+            stage.setScene(new Scene(root, 650, 520));
+            stage.initOwner(locationButton.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            controller.setDialogStage(stage);
+            stage.showAndWait();
+            if (!controller.isConfirmed() || controller.getLatitude() == null
+                    || controller.getLongitude() == null) return;
+
+            final User selectedUser = currentUser;
+            final double latitude = controller.getLatitude();
+            final double longitude = controller.getLongitude();
+            locationButton.setText("Loading location...");
+            locationButton.setDisable(true);
+            Task<String> task = new Task<>() {
+                @Override
+                protected String call() {
+                    String resolved = GeocodingService.getAddressFromCoordinates(latitude, longitude);
+                    User draft = new User(
+                            selectedUser.getUsername(),
+                            selectedUser.getPassword(),
+                            selectedUser.getRole(),
+                            selectedUser.getFullName(),
+                            selectedUser.getPhone(),
+                            latitude,
+                            longitude);
+                    draft.setAddress(resolved);
+                    UserRepository repo = session != null ? session.services().users() : new UserRepository();
+                    repo.updateUser(draft);
+                    return resolved;
+                }
+            };
+            task.setOnSucceeded(event -> {
+                if (currentUser != selectedUser) return;
+                selectedUser.setLatitude(latitude);
+                selectedUser.setLongitude(longitude);
+                selectedUser.setAddress(task.getValue());
+                locationButton.setText(task.getValue());
+                locationButton.setTooltip(new Tooltip(task.getValue()));
+                locationButton.setDisable(false);
+                feedbackLabel.setText("Delivery location updated to " + task.getValue() + ".");
+            });
+            task.setOnFailed(event -> {
+                if (currentUser != selectedUser) return;
+                locationButton.setText("Location unavailable");
+                locationButton.setDisable(false);
+                feedbackLabel.setText(UserErrorMessages.message(task.getException(), UserErrorMessages.Operation.LOCATION));
+            });
+            Thread thread = new Thread(task, "bringo-restaurants-location");
+            thread.setDaemon(true);
+            thread.start();
+        } catch (IOException e) {
+            showError(e);
+        }
+    }
+
+    private void showError(Throwable error) {
         LOGGER.log(Level.WARNING, "Restaurant screen action failed", error);
-        feedbackLabel.setText("Could not open this screen. Please try again.");
+        feedbackLabel.setText(UserErrorMessages.message(error, UserErrorMessages.Operation.LOAD));
     }
 }
