@@ -43,6 +43,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
+
+import javafx.event.EventHandler;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 public class MenuController {
     private static final Logger LOGGER = Logger.getLogger(MenuController.class.getName());
@@ -62,6 +67,12 @@ public class MenuController {
     private Restaurant currentRestaurant;
     private User currentUser;
 
+    private final CustomerServices customerServices = new CustomerServices();
+    private boolean orderSubmitting;
+    private boolean quoteAvailable;
+    private String quoteFeedback;
+    private String feedbackBeforeQuote;
+
     private final RestaurantRepository restaurantRepository = new RestaurantRepository();
     private final RestaurantService restaurantService = new RestaurantService(restaurantRepository);
     private final OrderService orderService = new OrderService(new OrderRepository());
@@ -69,6 +80,72 @@ public class MenuController {
     private final Map<MenuItem, Integer> cart = new LinkedHashMap<>();
     private final ObservableList<String> cartDisplayList = FXCollections.observableArrayList();
     private final PricingStrategy pricingStrategy = new NormalPricingStrategy();
+    private String pendingSubmissionId;
+    private String pendingSubmissionKey;
+    private ShoppingCart.Snapshot pendingCheckoutSnapshot;
+    private Window checkoutWindow;
+
+    private final EventHandler<WindowEvent> checkoutCloseGuard = event -> {
+        if (orderSubmitting) event.consume();
+    };
+
+    private void invalidatePendingSubmission() {
+        pendingSubmissionId = null;
+        pendingSubmissionKey = null;
+        pendingCheckoutSnapshot = null;
+        if (currentUser != null) {
+            CustomerSession s = CustomerSession.forUser(currentUser);
+            if (s != null && !s.isClosed()) {
+                s.cart().invalidateCheckoutSubmission();
+            }
+        }
+    }
+
+    private static String buildAttemptKey(
+            Restaurant restaurant, List<OrderItem> items, String cleanAddress) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(restaurant != null ? restaurant.getId() : 0).append('|');
+        sb.append(cleanAddress != null ? cleanAddress : "").append('|');
+        if (items != null) {
+            for (OrderItem oi : items) {
+                if (oi != null && oi.getMenuItem() != null) {
+                    sb.append(oi.getMenuItem().getId())
+                            .append(':')
+                            .append(oi.getQuantity())
+                            .append(':')
+                            .append(oi.getMenuItem().getPrice())
+                            .append(';');
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private ShoppingCart.Snapshot resolveMenuCheckoutSnapshot(
+            List<OrderItem> orderItems, String cleanAddress, CustomerSession session) {
+        String attemptKey = buildAttemptKey(currentRestaurant, orderItems, cleanAddress);
+        if (pendingCheckoutSnapshot != null
+                && pendingSubmissionId != null
+                && attemptKey.equals(pendingSubmissionKey)) {
+            return pendingCheckoutSnapshot;
+        }
+        if (session != null
+                && !session.isClosed()
+                && !session.cart().isEmpty()
+                && session.cart().restaurant() != null
+                && currentRestaurant != null
+                && session.cart().restaurant().getId() == currentRestaurant.getId()) {
+            pendingCheckoutSnapshot =
+                    session.cart().checkoutSnapshot(cleanAddress, "Standard", null);
+            pendingSubmissionId = pendingCheckoutSnapshot.submissionId();
+        } else {
+            pendingSubmissionId = UUID.randomUUID().toString();
+            pendingCheckoutSnapshot =
+                    new ShoppingCart.Snapshot(currentRestaurant, orderItems, pendingSubmissionId);
+        }
+        pendingSubmissionKey = attemptKey;
+        return pendingCheckoutSnapshot;
+    }
 
     @FXML
     public void initialize() {
@@ -154,12 +231,32 @@ public class MenuController {
     }
 
     private void addToCart(MenuItem item, int quantity) {
+        if (orderSubmitting || orderPlaced) return;
         lblCartError.setText("");
-        CustomerSession.addItemForUser(currentUser, currentRestaurant, item, quantity);
-        syncFromSharedCart();
-        if (cart.isEmpty()) {
-            cart.put(item, cart.getOrDefault(item, 0) + quantity);
+        try {
+            CustomerSession.addItemForUser(currentUser, currentRestaurant, item, quantity, false);
+            invalidatePendingSubmission();
+        } catch (IllegalStateException conflictEx) {
+            String conflictMessage = UserErrorMessages.message(conflictEx, UserErrorMessages.Operation.CART);
+            if ("Your cart contains items from another restaurant. Clear it first to switch.".equals(conflictMessage)
+                    && javafx.application.Platform.isFxApplicationThread()) {
+                if (CartReplacementDialog.confirm(lblCartError.getScene().getWindow())) {
+                    try {
+                        CustomerSession.addItemForUser(currentUser, currentRestaurant, item, quantity, true);
+                        invalidatePendingSubmission();
+                    } catch (RuntimeException retryEx) {
+                        lblCartError.setText(UserErrorMessages.message(retryEx, UserErrorMessages.Operation.CART));
+                    }
+                } else {
+                    lblCartError.setText(conflictMessage);
+                }
+            } else {
+                lblCartError.setText(conflictMessage);
+            }
+        } catch (RuntimeException ex) {
+            lblCartError.setText(UserErrorMessages.message(ex, UserErrorMessages.Operation.CART));
         }
+        syncFromSharedCart();
         refreshCartView();
     }
 
@@ -179,30 +276,71 @@ public class MenuController {
                 .mapToDouble(e -> e.getKey().getPrice() * e.getValue())
                 .sum();
 
-        double deliveryDistance = CustomerServices.calculateDeliveryDistance(currentUser, currentRestaurant);
-        double total = cart.isEmpty() ? 0.0 : pricingStrategy.calculateFinalPrice(
-                subtotal,
-                deliveryDistance
-        );
-
-        double deliveryFee = total - subtotal;
-
         lblSubtotal.setText(String.format(Locale.US, "$%.2f", subtotal));
-        lblDeliveryFee.setText(String.format(Locale.US, "$%.2f", deliveryFee));
-        lblTotal.setText(String.format(Locale.US, "$%.2f", total));
-        btnPlaceOrder.setDisable(cart.isEmpty() || orderPlaced);
+        try {
+            CustomerServices.Quote quote = cart.isEmpty() ? new CustomerServices.Quote(0, 0, 0)
+                    : customerServices.quote(currentRestaurant, subtotal, currentUser, "Standard",
+                    currentUser != null ? currentUser.getAddress() : null);
+            lblDeliveryFee.setText(String.format(Locale.US, "$%.2f", quote.deliveryFee()));
+            lblTotal.setText(String.format(Locale.US, "$%.2f", quote.total()));
+            quoteAvailable = true;
+            showQuoteError(null);
+        } catch (CustomerServices.QuoteUnavailableException ex) {
+            quoteAvailable = false;
+            lblDeliveryFee.setText("—");
+            lblTotal.setText("—");
+            showQuoteError(UserErrorMessages.message(ex, UserErrorMessages.Operation.QUOTE));
+        }
+        btnPlaceOrder.setDisable(cart.isEmpty() || subtotal < OrderService.MINIMUM_ORDER_VALUE
+                || !quoteAvailable || orderPlaced || orderSubmitting);
+    }
+    private void showQuoteError(String error) {
+        String feedback = lblCartError.getText();
+        if (quoteFeedback != null && quoteFeedback.equals(feedback)) feedback = feedbackBeforeQuote;
+        quoteFeedback = null;
+        feedbackBeforeQuote = null;
+        if (error != null) {
+            feedbackBeforeQuote = feedback == null ? "" : feedback;
+            quoteFeedback = feedbackBeforeQuote.isBlank() ? error : feedbackBeforeQuote + " " + error;
+            feedback = quoteFeedback;
+        }
+        lblCartError.setText(feedback);
+    }
+
+    private void setSubmitting(boolean submitting) {
+        orderSubmitting = submitting;
+        menuItemsContainer.setDisable(submitting);
+        updateCartSummary();
+        if (submitting && btnPlaceOrder.getScene() != null) {
+            checkoutWindow = btnPlaceOrder.getScene().getWindow();
+            if (checkoutWindow != null) {
+                checkoutWindow.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, checkoutCloseGuard);
+            }
+        } else if (checkoutWindow != null) {
+            checkoutWindow.removeEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, checkoutCloseGuard);
+            checkoutWindow = null;
+        }
     }
 
     @FXML
     private void handlePlaceOrder() {
-        if (orderPlaced) return;
-        lblCartError.setText("");
+        if (orderPlaced || orderSubmitting) return;
+        updateCartSummary();
+
         if (cart.isEmpty()) {
             lblCartError.setText("Please select at least one item.");
             return;
         }
+
         if (currentUser == null) {
             lblCartError.setText("Your session is unavailable. Please sign in again.");
+            return;
+        }
+
+        if (!quoteAvailable) return;
+        if (cart.entrySet().stream().mapToDouble(e -> e.getKey().getPrice() * e.getValue()).sum()
+                < OrderService.MINIMUM_ORDER_VALUE) {
+            lblCartError.setText("Minimum order is $10.00.");
             return;
         }
         String address = currentUser.getAddress();
@@ -210,6 +348,7 @@ public class MenuController {
             lblCartError.setText("Choose your delivery location on Home before placing an order.");
             return;
         }
+        String cleanAddress = address.trim();
         List<OrderItem> orderItems = new ArrayList<>();
         for (Map.Entry<MenuItem, Integer> entry : cart.entrySet()) {
             orderItems.add(new OrderItem(entry.getKey(), entry.getValue()));
@@ -235,27 +374,69 @@ public class MenuController {
             lblCartError.setText("Could not open the confirmation screen. No order was placed.");
             return;
         }
-        btnPlaceOrder.setDisable(true);
-        Order placedOrder = null;
-
-        try {
-            double deliveryDistance = CustomerServices.calculateDeliveryDistance(currentUser, currentRestaurant, address);
-            placedOrder = orderService.createOrder(currentUser, currentRestaurant, orderItems,
-                    deliveryDistance, address.trim(), pricingStrategy);
-            orderPlaced = true;
-            CustomerSession.clearForUser(currentUser);
-            successController.setOrder(placedOrder);
-            confirmation.showAndWait();
-            menuStage.close();
-        } catch (RuntimeException e) {
-            LOGGER.log(Level.SEVERE, "Order action failed", e);
-            if (orderPlaced) {
-                lblCartError.setText("Order #" + placedOrder.getOrderID()
-                        + " was placed. Please do not submit it again.");
-            } else {
-                lblCartError.setText(UserErrorMessages.message(e, UserErrorMessages.Operation.CHECKOUT));
-                btnPlaceOrder.setDisable(false);
+        CustomerSession session = CustomerSession.forUser(currentUser);
+        CustomerServices activeServices = session != null ? session.services() : customerServices;
+        ShoppingCart.Snapshot snapshot =
+                resolveMenuCheckoutSnapshot(orderItems, cleanAddress, session);
+        setSubmitting(true);
+        if (!javafx.application.Platform.isFxApplicationThread()) {
+            Order placedOrder = null;
+            try {
+                placedOrder = activeServices.checkout(
+                        currentUser, snapshot, cleanAddress, "Standard", null, snapshot.submissionId());
+                String warning = activeServices.consumeLastCheckoutWarning();
+                orderPlaced = true;
+                setSubmitting(false);
+                invalidatePendingSubmission();
+                CustomerSession.clearForUser(currentUser);
+                successController.setOrder(placedOrder, warning);
+                confirmation.showAndWait();
+                menuStage.close();
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.SEVERE, "Order action failed", e);
+                if (orderPlaced) {
+                    lblCartError.setText("Order #" + placedOrder.getOrderID()
+                            + " was placed. Please do not submit it again.");
+                } else {
+                    lblCartError.setText(UserErrorMessages.message(e, UserErrorMessages.Operation.CHECKOUT));
+                    setSubmitting(false);
+                }
             }
+            return;
         }
+        javafx.concurrent.Task<Order> placeTask = new javafx.concurrent.Task<>() {
+            @Override
+            protected Order call() {
+                return activeServices.checkout(
+                        currentUser, snapshot, cleanAddress, "Standard", null, snapshot.submissionId());
+            }
+        };
+        placeTask.setOnSucceeded(ev -> {
+            Order placedOrder = placeTask.getValue();
+            String warning = activeServices.consumeLastCheckoutWarning();
+            orderPlaced = true;
+            setSubmitting(false);
+            invalidatePendingSubmission();
+            CustomerSession.clearForUser(currentUser);
+            try {
+                successController.setOrder(placedOrder, warning);
+                confirmation.showAndWait();
+                menuStage.close();
+            } catch (RuntimeException ex) {
+                LOGGER.log(Level.WARNING, "Could not display the saved order", ex);
+                lblCartError.setText("Order #" + placedOrder.getOrderID()
+                        + " was saved. Open My Orders to view it."
+                        + (warning == null ? "" : " " + warning));
+            }
+        });
+        placeTask.setOnFailed(ev -> {
+            Throwable e = placeTask.getException();
+            LOGGER.log(Level.SEVERE, "Order action failed", e);
+            lblCartError.setText(UserErrorMessages.message(e, UserErrorMessages.Operation.CHECKOUT));
+            setSubmitting(false);
+        });
+        Thread thread = new Thread(placeTask, "bringo-place-order");
+        thread.setDaemon(true);
+        thread.start();
     }
 }

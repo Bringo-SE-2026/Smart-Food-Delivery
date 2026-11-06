@@ -40,6 +40,8 @@
    <VBox spacing="6" styleClass="delivery-address"><Label text="DELIVERY ADDRESS" styleClass="detail-caption"/>
     <Label fx:id="addressValue" wrapText="true" maxWidth="Infinity" styleClass="address-value"/>
    </VBox>
+   <Label fx:id="warningLabel" wrapText="true" maxWidth="Infinity" visible="false" managed="false"
+          style="-fx-background-color: #FFF4E5; -fx-text-fill: #8A4B08; -fx-padding: 10 12; -fx-background-radius: 8; -fx-border-color: #F5C26B; -fx-border-radius: 8; -fx-font-weight: bold;"/>
   </VBox></content>
  </ScrollPane></center>
  <bottom><HBox alignment="CENTER_LEFT" styleClass="confirmation-footer">

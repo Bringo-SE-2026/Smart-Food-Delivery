@@ -21,22 +21,36 @@ public final class CustomerSession {
 
     public static synchronized void addItemForUser(
             User user, Restaurant restaurant, MenuItem item, int quantity) {
-        if (user == null || restaurant == null || item == null || quantity <= 0) return;
-        try {
-            CustomerSession s = forUser(user);
-            if (!s.cart().isEmpty()
-                    && s.cart().restaurant() != null
-                    && s.cart().restaurant().getId() != restaurant.getId()) {
-                s.cart().clear();
-            }
-            if (restaurant.getMenu() == null
-                    || restaurant.getMenu().stream().noneMatch(m -> m.getId() == item.getId())) {
-                restaurant.addMenuItem(item);
-            }
-            s.cart().add(restaurant, item, quantity);
-            s.cartChanged();
-        } catch (RuntimeException ignored) {
+        addItemForUser(user, restaurant, item, quantity, false);
+    }
+
+    public static synchronized void addItemForUser(
+            User user,
+            Restaurant restaurant,
+            MenuItem item,
+            int quantity,
+            boolean replaceExistingCart) {
+        if (user == null) {
+            throw new IllegalArgumentException("Please sign in with a customer account.");
         }
+        if (restaurant == null) {
+            throw new IllegalArgumentException("Select a restaurant first.");
+        }
+        if (item == null) {
+            throw new IllegalArgumentException("Select a menu item first.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be at least 1.");
+        }
+        CustomerSession s = forUser(user);
+        if (replaceExistingCart
+                && !s.cart().isEmpty()
+                && s.cart().restaurant() != null
+                && s.cart().restaurant().getId() != restaurant.getId()) {
+            s.cart().clear();
+        }
+        s.cart().add(restaurant, item, quantity);
+        s.cartChanged();
     }
 
     public static synchronized void clearForUser(User user) {

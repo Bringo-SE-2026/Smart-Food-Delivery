@@ -20,8 +20,13 @@ public class OrderSuccessController {
     @FXML private Label finalTotalValue;
     @FXML private Label addressValue;
     @FXML private Button doneButton;
+    @FXML private Label warningLabel;
 
     public void setOrder(Order order) {
+        setOrder(order, null);
+    }
+
+    public void setOrder(Order order, String warning) {
         Objects.requireNonNull(order, "A created order is required.");
         orderIdValue.setText("#" + order.getOrderID());
         restaurantValue.setText(order.getRestaurant() == null
@@ -41,6 +46,12 @@ public class OrderSuccessController {
         addressValue.setTooltip(tooltip);
         addressValue.setNodeOrientation(new Bidi(address, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()
                 ? NodeOrientation.LEFT_TO_RIGHT : NodeOrientation.RIGHT_TO_LEFT);
+        boolean hasWarning = warning != null && !warning.isBlank();
+        if (warningLabel != null) {
+            warningLabel.setText(hasWarning ? warning.trim() : "");
+            warningLabel.setVisible(hasWarning);
+            warningLabel.setManaged(hasWarning);
+        }
     }
     private static String text(String text) {
         return text == null || text.isBlank() ? "Not provided" : text.trim();

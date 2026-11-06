@@ -21,6 +21,7 @@ public class OrderService {
     private final DriverRepository driverRepository;
     private final List<OrderObserver> observers = new ArrayList<>();
     public static final double MAX_DELIVERY_RADIUS_KM = 15.0;
+    public static final double MINIMUM_ORDER_VALUE = 10.0;
 
     public OrderService(OrderStorage orderRepository) {
         this(orderRepository, null);
@@ -202,8 +203,6 @@ public class OrderService {
             if (!Double.isFinite(calculatedTotal))
                 throw new IllegalArgumentException("Order amount is too large.");
         }
-
-        final double MINIMUM_ORDER_VALUE = 10.0;
 
         if (calculatedTotal < MINIMUM_ORDER_VALUE) {
             throw new IllegalArgumentException(
