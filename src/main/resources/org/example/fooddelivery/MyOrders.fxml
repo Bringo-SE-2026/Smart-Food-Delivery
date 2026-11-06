@@ -4,6 +4,7 @@
 <?import javafx.geometry.*?>
 <?import org.example.fooddelivery.presentation.UiIcon?>
 <?import org.example.fooddelivery.presentation.CustomerSidebar?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.MyOrdersController">
     <left>
         <CustomerSidebar fx:id="sidebar"/>
@@ -15,6 +16,7 @@
                     <Label text="My Orders" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
                     <Label text="Every meal, from the first click to your doorstep." styleClass="subtitle" wrapText="true"/>
                 </VBox>
+                <NotificationBell fx:id="notificationBell"/>
             </HBox>
             <HBox spacing="12">
                 <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="240" styleClass="stat-card">

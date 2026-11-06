@@ -7,8 +7,10 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.domain.User;
+
 
 import java.io.IOException;
 import java.net.URL;
@@ -44,7 +46,9 @@ public final class CustomerNavigation {
         Object prev = stage.getProperties().remove(CONTROLLER);
         if (prev instanceof CustomerPageController old) {
             old.dispose();
+            old.session.close();
         }
+        CustomerSession.closeActive();
         Parent root = new FXMLLoader(resource("log.fxml")).load();
         double width = stage.getScene() == null ? 900 : Math.max(820, stage.getScene().getWidth());
         double height = stage.getScene() == null ? 550 : Math.max(500, stage.getScene().getHeight());
@@ -98,6 +102,7 @@ public final class CustomerNavigation {
             case "BringoHome.fxml" -> "BRINGO - Home";
             case "Restaurants.fxml" -> "BRINGO - Restaurants";
             case "MyOrders.fxml" -> "BRINGO - My Orders";
+            case "Notifications.fxml" -> "BRINGO - Notifications";
             case "Cart.fxml" -> "BRINGO - Cart";
             case "Profile.fxml" -> "BRINGO - My Profile";
             default -> "BRINGO";
@@ -117,6 +122,15 @@ public final class CustomerNavigation {
                 old.dispose();
             }
             stage.getProperties().put(CONTROLLER, pageController);
+            if (stage.getProperties().putIfAbsent(CONTROLLER + ".cleanup", true) == null) {
+                stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+                    Object current = stage.getProperties().remove(CONTROLLER);
+                    if (current instanceof CustomerPageController page) {
+                        page.dispose();
+                        page.session.close();
+                    }
+                });
+            }
         } else if (ctrl instanceof UserAwareController controller) {
             controller.setCurrentUser(session.user());
         }

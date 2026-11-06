@@ -45,6 +45,7 @@ public final class UiIcon extends StackPane {
     private void redraw() {
         String path =
                 switch (name) {
+                    case "bell" -> "M5 17 H19 L17 14 V9 A5 5 0 0 0 7 9 V14 Z M10 20 Q12 23 14 20 M12 2 V4";
                     case "home" -> "M3 10 L12 3 L21 10 M5 9 V21 H10 V15 H14 V21 H19 V9";
                     case "restaurant" ->
                             "M4 3 V8 Q7 11 10 8 V3 M7 3 V21 M18 3 Q13 7 15 13 H19 M19 3 V21";

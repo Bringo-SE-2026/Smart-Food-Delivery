@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 public abstract class CustomerPageController implements UserAwareController {
     @FXML protected Label cartCount;
     @FXML private CustomerSidebar sidebar;
+    @FXML private NotificationBell notificationBell;
     protected CustomerSession session;
     private final List<Task<?>> reads = new ArrayList<>();
     private boolean active;
@@ -25,6 +26,9 @@ public abstract class CustomerPageController implements UserAwareController {
     public final void setSession(CustomerSession session) {
         this.session = Objects.requireNonNull(session);
         active = true;
+        session.startNotifications();
+        if (notificationBell != null)
+            notificationBell.bind(session, () -> navigate(notificationBell, "Notifications.fxml"));
         if (cartCount != null) {
             cartCount.textProperty().bind(session.cartCountProperty().asString());
             cartCount.visibleProperty().bind(session.cartCountProperty().greaterThan(0));
@@ -48,6 +52,7 @@ public abstract class CustomerPageController implements UserAwareController {
 
     public void dispose() {
         if (sidebar != null) sidebar.dispose();
+        if (notificationBell != null) notificationBell.dispose();
         active = false;
         for (Task<?> task : List.copyOf(reads)) task.cancel();
         reads.clear();
@@ -175,5 +180,8 @@ public abstract class CustomerPageController implements UserAwareController {
 
     protected static String errorMessage(Throwable error) {
         return UserErrorMessages.message(error);
+    }
+    protected static String errorMessage(Throwable error, UserErrorMessages.Operation operation) {
+        return UserErrorMessages.message(error, operation);
     }
 }

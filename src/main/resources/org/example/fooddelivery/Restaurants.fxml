@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.RestaurantsController">
     <left>
         <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
@@ -18,11 +19,7 @@
                             <org.example.fooddelivery.presentation.UiIcon name="pin" size="17"/>
                         </graphic>
                     </Button>
-                    <Button fx:id="notificationsButton" onAction="#handleMyOrders" prefHeight="36" prefWidth="36" styleClass="secondary-button">
-                        <graphic>
-                            <org.example.fooddelivery.presentation.UiIcon name="orders" size="17"/>
-                        </graphic>
-                    </Button>
+                    <NotificationBell fx:id="notificationBell"/>
                     <Button fx:id="profileButton" onAction="#handleProfile" prefHeight="36" prefWidth="36" styleClass="secondary-button">
                         <graphic>
                             <org.example.fooddelivery.presentation.UiIcon name="user" size="17"/>

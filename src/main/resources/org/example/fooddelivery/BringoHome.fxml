@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.CustomerDashboardController">
     <left>
         <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
@@ -18,11 +20,7 @@
                             <org.example.fooddelivery.presentation.UiIcon name="pin" size="17"/>
                         </graphic>
                     </Button>
-                    <Button fx:id="notificationsButton" onAction="#handleMyOrders" prefHeight="36" prefWidth="36" styleClass="secondary-button">
-                        <graphic>
-                            <org.example.fooddelivery.presentation.UiIcon name="orders" size="17"/>
-                        </graphic>
-                    </Button>
+                    <NotificationBell fx:id="notificationBell"/>
                     <Button fx:id="profileButton" onAction="#handleProfile" prefHeight="36" prefWidth="36" styleClass="secondary-button">
                         <graphic>
                             <org.example.fooddelivery.presentation.UiIcon name="user" size="17"/>
@@ -89,7 +87,7 @@
                             </HBox>
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="icon-tile">
-                                    <org.example.fooddelivery.presentation.UiIcon name="clock" size="20"/>
+                                    <UiIcon name="clock" size="20"/>
                                 </StackPane>
                                 <VBox spacing="3" HBox.hgrow="ALWAYS">
                                     <Label text="Active Orders" styleClass="item-heading"/>
@@ -99,7 +97,7 @@
                             </HBox>
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="icon-tile">
-                                    <org.example.fooddelivery.presentation.UiIcon name="check" size="20"/>
+                                    <UiIcon name="check" size="20"/>
                                 </StackPane>
                                 <VBox spacing="3" HBox.hgrow="ALWAYS">
                                     <Label text="Completed" styleClass="item-heading"/>
@@ -119,7 +117,7 @@
                         <VBox fx:id="restaurantCard1" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="restaurant-symbol">
-                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                    <UiIcon name="restaurant" size="22"/>
                                 </StackPane>
                                 <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
                                     <Label fx:id="restaurantName1" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
@@ -133,7 +131,7 @@
                         <VBox fx:id="restaurantCard2" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="restaurant-symbol">
-                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                    <UiIcon name="restaurant" size="22"/>
                                 </StackPane>
                                 <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
                                     <Label fx:id="restaurantName2" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
@@ -147,7 +145,7 @@
                         <VBox fx:id="restaurantCard3" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="restaurant-symbol">
-                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                    <UiIcon name="restaurant" size="22"/>
                                 </StackPane>
                                 <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
                                     <Label fx:id="restaurantName3" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>
@@ -161,7 +159,7 @@
                         <VBox fx:id="restaurantCard4" spacing="10" prefWidth="230" minWidth="210" maxWidth="260" styleClass="restaurant-card">
                             <HBox spacing="12" alignment="CENTER_LEFT">
                                 <StackPane styleClass="restaurant-symbol">
-                                    <org.example.fooddelivery.presentation.UiIcon name="restaurant" size="22"/>
+                                    <UiIcon name="restaurant" size="22"/>
                                 </StackPane>
                                 <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
                                     <Label fx:id="restaurantName4" wrapText="true" maxWidth="Infinity" styleClass="item-heading"/>

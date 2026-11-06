@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ProfileController">
     <left>
         <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
@@ -13,6 +15,7 @@
                     <Label text="Your account, in one place." styleClass="subtitle" wrapText="true"/>
                 </VBox>
                 <Label text="MY ACCOUNT" styleClass="count-tag"/>
+                <NotificationBell fx:id="notificationBell"/>
             </HBox>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="page-scroll">
                 <VBox spacing="18" styleClass="scroll-content">
@@ -27,31 +30,49 @@
                         </VBox>
                     </HBox>
                     <HBox spacing="16" alignment="TOP_LEFT">
-                        <VBox spacing="14" prefWidth="360" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card">
+                        <VBox spacing="12" prefWidth="360" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card">
                             <Label text="Account details" styleClass="section-heading"/>
                             <Separator/>
-                            <VBox spacing="4">
-                                <Label text="FULL NAME" styleClass="eyebrow"/>
-                                <Label fx:id="fullNameValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
-                            </VBox>
                             <VBox spacing="4">
                                 <Label text="USERNAME / EMAIL" styleClass="eyebrow"/>
                                 <Label fx:id="usernameValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
                             </VBox>
                             <VBox spacing="4">
+                                <Label text="FULL NAME" styleClass="eyebrow"/>
+                                <Label fx:id="fullNameValue" styleClass="muted-small" wrapText="true" maxWidth="Infinity" visible="false" managed="false"/>
+                                <TextField fx:id="fullNameField" promptText="Enter full name" onAction="#handleSaveProfile" styleClass="form-field"/>
+                            </VBox>
+                            <VBox spacing="4">
                                 <Label text="PHONE NUMBER" styleClass="eyebrow"/>
-                                <Label fx:id="phoneValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
+                                <Label fx:id="phoneValue" styleClass="muted-small" wrapText="true" maxWidth="Infinity" visible="false" managed="false"/>
+                                <TextField fx:id="phoneField" promptText="Enter phone number" onAction="#handleSaveProfile" styleClass="form-field"/>
                             </VBox>
                         </VBox>
-                        <VBox spacing="14" prefWidth="300" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card">
+                        <VBox spacing="12" prefWidth="300" minWidth="0" HBox.hgrow="ALWAYS" styleClass="profile-card">
                             <HBox spacing="10" alignment="CENTER_LEFT">
-                                <org.example.fooddelivery.presentation.UiIcon name="pin" size="20"/>
+                                <UiIcon name="pin" size="20"/>
                                 <Label text="Delivery address" styleClass="section-heading"/>
                             </HBox>
                             <Separator/>
-                            <Label fx:id="addressValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
-                            <Label text="Choose your delivery location from Home." styleClass="muted" wrapText="true" maxWidth="Infinity"/>
+                            <VBox spacing="4">
+                                <Label text="CURRENT SAVED ADDRESS" styleClass="eyebrow"/>
+                                <Label fx:id="addressValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
+                            </VBox>
+                            <VBox spacing="4">
+                                <Label text="UPDATE DELIVERY ADDRESS" styleClass="eyebrow"/>
+                                <TextField fx:id="addressField" promptText="Enter or select delivery address" onAction="#handleSaveProfile" styleClass="form-field"/>
+                            </VBox>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Button fx:id="pickLocationButton" text="Select on Map" onAction="#handleLocation" styleClass="secondary-button">
+                                    <graphic>
+                                        <org.example.fooddelivery.presentation.UiIcon name="pin" size="16"/>
+                                    </graphic>
+                                </Button>
+                            </HBox>
                         </VBox>
+                    </HBox>
+                    <HBox alignment="CENTER" spacing="10">
+                        <Button fx:id="saveProfileButton" text="Save Changes" onAction="#handleSaveProfile" styleClass="primary-button"/>
                     </HBox>
                 </VBox>
             </ScrollPane>

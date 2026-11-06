@@ -31,6 +31,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.example.fooddelivery.domain.Notification;
+import org.example.fooddelivery.persistence.NotificationRepository;
+import java.util.Collection;
+import java.util.List;
 
 public final class CustomerServices {
     public static final double DELIVERY_DISTANCE_KM = 3.5;
@@ -592,6 +596,23 @@ public final class CustomerServices {
             LOGGER.log(Level.WARNING, lastCheckoutWarning, profileEx);
             return false;
         }
+    }
+    public List<Notification> notifications(User customer) {
+        requireCustomer(customer);
+        return NotificationRepository.shared().findForRecipient(
+                NotificationRepository.customerRecipient(customer.getUsername()));
+    }
+
+    public void markNotificationsRead(User customer, Collection<String> ids) {
+        requireCustomer(customer);
+        NotificationRepository.shared().markRead(
+                NotificationRepository.customerRecipient(customer.getUsername()), ids);
+    }
+
+    public Runnable watchNotifications(User customer, Runnable changed) {
+        requireCustomer(customer);
+        return NotificationRepository.shared().subscribe(
+                NotificationRepository.customerRecipient(customer.getUsername()), changed);
     }
 
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.example.fooddelivery.presentation.CustomerSidebar?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            prefWidth="900" prefHeight="550" minWidth="820" minHeight="500"
+            styleClass="app-root" stylesheets="@customer-theme.css"
+            fx:controller="org.example.fooddelivery.presentation.NotificationsController">
+    <left><CustomerSidebar fx:id="sidebar"/></left>
+    <center>
+        <VBox spacing="18" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" minWidth="0" HBox.hgrow="ALWAYS">
+                    <Label text="Notifications" styleClass="page-title"/>
+                    <Label text="The latest updates on your orders, all in one place."
+                           styleClass="subtitle" wrapText="true"/>
+                </VBox>
+                <NotificationBell fx:id="notificationBell"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Label fx:id="unreadSummary" text="0 unread" styleClass="count-tag"
+                       maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="markAllReadButton" text="Mark all as read"
+                        onAction="#handleMarkAllRead" styleClass="secondary-button"/>
+            </HBox>
+            <ListView fx:id="notificationList" styleClass="notification-list" VBox.vgrow="ALWAYS"/>
+            <Label fx:id="feedbackLabel" styleClass="feedback" wrapText="true"/>
+        </VBox>
+    </center>
+</BorderPane>
