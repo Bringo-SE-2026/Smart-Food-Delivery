@@ -28,6 +28,14 @@ public final class ManagerNavigation {
         return open(source, "manager_dashboard.fxml", session);
     }
 
+    public static void openOrder(Node source, ManagerSession session, int orderId)
+            throws IOException {
+        ManagerPageController controller = open(source, "ManagerOrders.fxml", session);
+        if (!(controller instanceof OrderSelectionTarget target))
+            throw new IOException("Invalid orders screen");
+        target.selectOrder(orderId);
+    }
+
     public static ManagerPageController open(Node source, String file, ManagerSession session)
             throws IOException {
         if (session == null || session.isClosed()) throw new IOException("Please sign in again.");
