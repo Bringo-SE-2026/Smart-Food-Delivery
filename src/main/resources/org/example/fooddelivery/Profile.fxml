@@ -2,6 +2,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.NotificationBell?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ProfileController">
     <left>
         <org.example.fooddelivery.presentation.CustomerSidebar fx:id="sidebar"/>
@@ -14,6 +15,7 @@
                     <Label text="Your account, in one place." styleClass="subtitle" wrapText="true"/>
                 </VBox>
                 <Label text="MY ACCOUNT" styleClass="count-tag"/>
+                <NotificationBell fx:id="notificationBell"/>
             </HBox>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="page-scroll">
                 <VBox spacing="18" styleClass="scroll-content">

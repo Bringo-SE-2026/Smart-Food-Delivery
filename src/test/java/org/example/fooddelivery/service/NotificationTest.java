@@ -209,5 +209,34 @@ class NotificationTest {
         assertDoesNotThrow(() -> new CustomerNotifier(inbox).update(invalid));
         assertTrue(messages().isEmpty());
     }
+    @Test
+    void notificationServiceRequiresCustomerRole() {
+        CustomerServices service = new CustomerServices(new RestaurantRepository(false),
+                new OrderRepository(false), new UserRepository(false), new DriverRepository(false));
+        User manager = new User("manager", "pass", Role.Manger);
+        assertThrows(SecurityException.class, () -> service.notifications(manager));
+        assertThrows(SecurityException.class, () -> service.markNotificationsRead(manager, List.of("id")));
+        assertThrows(SecurityException.class, () -> service.watchNotifications(null, () -> {}));
+    }
+    @Test
+    void newestFirstOrderingUsesDescendingIdForEqualTimestamps() {
+        Instant older = Instant.parse("2026-10-30T00:00:00Z");
+        Instant newer = Instant.parse("2026-10-31T00:00:00Z");
+        try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            clock.when(Instant::now).thenReturn(newer, older, newer);
+            inbox.publish("customer:nana", 71, "CONFIRMED/4", "Driver assigned");
+            inbox.publish("customer:nana", 71, "PENDING/none", "Pending");
+            inbox.publish("customer:nana", 71, "CONFIRMED/none", "Confirmed");
+        }
+        List<Notification> events = messages();
+        assertEquals(List.of("customer:nana/71/CONFIRMED/none", "customer:nana/71/CONFIRMED/4",
+                "customer:nana/71/PENDING/none"), events.stream().map(Notification::id).toList());
+        assertEquals(List.of(newer, newer, older), events.stream().map(Notification::createdAt).toList());
+    }
+
+    @Test
+    void testCustomerRecipientNormalizesUsernameCaseAndWhitespace() {
+        assertEquals("customer:nana", NotificationRepository.customerRecipient(" NANA "));
+    }
 
 }
