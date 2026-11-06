@@ -142,7 +142,9 @@ public final class CustomerServices {
     public CustomerServices(RestaurantRepository restaurants, OrderRepository orders,
                             UserRepository users, DriverRepository drivers) {
         this.restaurantRepository = restaurants;
-        this.restaurantRepository.syncFromDatabase();
+        if (!"JavaFX Application Thread".equals(Thread.currentThread().getName())) {
+            this.restaurantRepository.syncFromDatabase();
+        }
         this.restaurants = new RestaurantService(restaurants);
         this.orderRepository = orders;
         this.orders = new OrderService(orders, drivers);

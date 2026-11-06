@@ -60,6 +60,15 @@
 
     var deliveryMarker = null;
 
+    function setSelectedLocation(lat, lng) {
+        map.setView([lat, lng], 15);
+        if (deliveryMarker) {
+            deliveryMarker.setLatLng([lat, lng]);
+        } else {
+            deliveryMarker = L.marker([lat, lng]).addTo(map);
+        }
+    }
+
     function refreshMap() {
         map.invalidateSize();
     }

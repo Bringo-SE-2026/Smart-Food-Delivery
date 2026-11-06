@@ -74,7 +74,7 @@ public final class CustomerNavigation {
         dialog.setMinHeight(440);
         dialog.setResizable(true);
         dialog.setScene(new Scene(root, 720, 480));
-        dialog.show();
+        dialog.showAndWait();
     }
 
     public static URL resource(String file) throws IOException {

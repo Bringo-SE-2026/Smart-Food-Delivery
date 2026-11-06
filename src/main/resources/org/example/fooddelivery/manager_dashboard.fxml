@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.ManagerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ManagerDashboardController">
+    <left>
+        <ManagerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox styleClass="customer-content" spacing="18">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="welcomeLabel" text="Welcome back!" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Monitor live orders, restaurant catalogs, and delivery fleet performance." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll" VBox.vgrow="ALWAYS">
+                <VBox spacing="18" styleClass="scroll-content">
+                    <HBox spacing="10">
+                        <TextField fx:id="searchField" promptText="Search orders by ID, customer, restaurant, or status..." onAction="#handleSearch" HBox.hgrow="ALWAYS" prefHeight="39" styleClass="search-field"/>
+                        <Button text="Search" onAction="#handleSearch" styleClass="primary-button" fx:id="searchButton" minWidth="85" prefHeight="39"/>
+                    </HBox>
+                    <FlowPane hgap="8" vgap="8" styleClass="category-row">
+                        <ToggleButton fx:id="statusAll" text="All" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="true">
+                            <toggleGroup>
+                                <ToggleGroup fx:id="statusGroup"/>
+                            </toggleGroup>
+                            <graphic>
+                                <UiIcon name="grid" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="statusPending" text="Pending" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$statusGroup">
+                            <graphic>
+                                <UiIcon name="clock" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="statusPreparing" text="Preparing" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$statusGroup">
+                            <graphic>
+                                <UiIcon name="restaurant" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="statusReady" text="Ready" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$statusGroup">
+                            <graphic>
+                                <UiIcon name="orders" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="statusOutForDelivery" text="Out for delivery" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$statusGroup">
+                            <graphic>
+                                <UiIcon name="truck" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                        <ToggleButton fx:id="statusDelivered" text="Delivered" onAction="#filterByStatus" styleClass="category-button" graphicTextGap="8" selected="false" toggleGroup="$statusGroup">
+                            <graphic>
+                                <UiIcon name="check" size="18"/>
+                            </graphic>
+                        </ToggleButton>
+                    </FlowPane>
+                    <HBox spacing="16" alignment="TOP_LEFT">
+                        <VBox spacing="9" styleClass="hero" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label text="BRINGO MANAGEMENT" styleClass="hero-eyebrow"/>
+                            <Label text="Order dispatch, pricing, and restaurant catalog." styleClass="hero-title" wrapText="true" maxWidth="Infinity"/>
+                            <HBox spacing="10">
+                                <Button text="Manage Orders" onAction="#handleOrders" styleClass="primary-button" fx:id="manageOrdersHeroButton">
+                                    <graphic>
+                                        <UiIcon name="arrow" size="17"/>
+                                    </graphic>
+                                </Button>
+                                <Button text="Restaurants &amp; Menu" onAction="#handleRestaurants" styleClass="secondary-button" fx:id="manageRestaurantsHeroButton">
+                                    <graphic>
+                                        <UiIcon name="restaurant" size="17"/>
+                                    </graphic>
+                                </Button>
+                            </HBox>
+                        </VBox>
+                        <VBox spacing="11" styleClass="home-orders" prefWidth="245" minWidth="215" maxWidth="275">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Live Queue" styleClass="section-heading"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Open Dispatch" onAction="#handleOrders" styleClass="text-button" fx:id="openDispatchButton"/>
+                            </HBox>
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="icon-tile">
+                                    <UiIcon name="clock" size="20"/>
+                                </StackPane>
+                                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                    <Label text="Pending orders" styleClass="item-heading"/>
+                                    <Label fx:id="pendingCaption" text="Awaiting confirmation" styleClass="muted-small"/>
+                                </VBox>
+                                <Label fx:id="pendingOrderCount" text="0" styleClass="home-count"/>
+                            </HBox>
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <StackPane styleClass="icon-tile">
+                                    <UiIcon name="truck" size="20"/>
+                                </StackPane>
+                                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                    <Label text="Available drivers" styleClass="item-heading"/>
+                                    <Label fx:id="driversCaption" text="Ready for dispatch" styleClass="muted-small"/>
+                                </VBox>
+                                <Label fx:id="availableDriverCount" text="0" styleClass="home-count"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                    <HBox spacing="12">
+                        <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="210" styleClass="stat-card">
+                            <StackPane styleClass="stat-icon">
+                                <UiIcon name="orders" size="22"/>
+                            </StackPane>
+                            <VBox spacing="4">
+                                <Label fx:id="totalOrdersStat" text="0" styleClass="stat-number"/>
+                                <Label text="Total orders" styleClass="muted"/>
+                            </VBox>
+                        </HBox>
+                        <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="210" styleClass="stat-card">
+                            <StackPane styleClass="stat-icon">
+                                <UiIcon name="clock" size="22"/>
+                            </StackPane>
+                            <VBox spacing="4">
+                                <Label fx:id="activeOrdersStat" text="0" styleClass="stat-number"/>
+                                <Label text="Active in progress" styleClass="muted"/>
+                            </VBox>
+                        </HBox>
+                        <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="210" styleClass="stat-card">
+                            <StackPane styleClass="stat-icon">
+                                <UiIcon name="restaurant" size="22"/>
+                            </StackPane>
+                            <VBox spacing="4">
+                                <Label fx:id="openRestaurantsStat" text="0" styleClass="stat-number"/>
+                                <Label text="Open restaurants" styleClass="muted"/>
+                            </VBox>
+                        </HBox>
+                        <HBox spacing="13" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="210" styleClass="stat-card,stat-complete">
+                            <StackPane styleClass="stat-icon">
+                                <UiIcon name="wallet" size="22"/>
+                            </StackPane>
+                            <VBox spacing="4">
+                                <Label fx:id="revenueStat" text="0" styleClass="stat-number"/>
+                                <Label text="Collected revenue" styleClass="muted"/>
+                            </VBox>
+                        </HBox>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT">
+                        <Label text="Recent &amp; Active Orders" styleClass="section-heading"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="See all orders" onAction="#handleOrders" styleClass="text-button"/>
+                    </HBox>
+                    <Label fx:id="feedbackLabel" wrapText="true" styleClass="feedback"/>
+                    <FlowPane fx:id="dashboardOrderGrid" hgap="14" vgap="14" prefWrapLength="700"/>
+                </VBox>
+            </ScrollPane>
+        </VBox>
+    </center>
+</BorderPane>

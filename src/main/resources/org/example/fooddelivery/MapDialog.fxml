@@ -14,7 +14,7 @@
         <VBox spacing="6.0" styleClass="map-heading">
             <HBox alignment="CENTER_LEFT" spacing="10.0">
                 <UiIcon name="pin" size="22.0" />
-                <Label styleClass="section-heading" text="Select Delivery Location" />
+                <Label fx:id="headingLabel" styleClass="section-heading" text="Select Delivery Location" />
             </HBox>
             <Label fx:id="statusLabel" styleClass="muted" text="Click anywhere on the map to place your delivery pin" wrapText="true" />
         </VBox>

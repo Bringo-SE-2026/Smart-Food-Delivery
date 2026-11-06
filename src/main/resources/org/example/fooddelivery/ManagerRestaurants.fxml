@@ -1,0 +1,130 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.ManagerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ManagerRestaurantsController">
+    <left>
+        <ManagerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="16" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="5" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Restaurants &amp; Menu Catalog" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Control restaurant open/closed status, categories, and dish availability." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="12">
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="restaurant" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="totalRestaurantsValue" text="0" styleClass="stat-number"/>
+                        <Label text="Total restaurants" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card,stat-complete">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="check" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="openRestaurantsValue" text="0" styleClass="stat-number"/>
+                        <Label text="Open now" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="220" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="tag" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="availableItemsValue" text="0" styleClass="stat-number"/>
+                        <Label text="Available dishes" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+            </HBox>
+            <SplitPane fx:id="catalogSplit" dividerPositions="0.45" VBox.vgrow="ALWAYS" styleClass="orders-split">
+                <items>
+                    <VBox minWidth="260" spacing="10">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label text="Restaurants" styleClass="section-heading" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Button fx:id="newRestaurantButton" text="New" onAction="#handleNewRestaurant" styleClass="text-button">
+                                <graphic>
+                                    <UiIcon name="plus" size="15"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+                        <HBox spacing="8">
+                            <TextField fx:id="searchField" promptText="Search restaurants..." HBox.hgrow="ALWAYS" styleClass="search-field"/>
+                            <ComboBox fx:id="openFilter" prefWidth="115" styleClass="filter-combo"/>
+                        </HBox>
+                        <ListView fx:id="restaurantsList" VBox.vgrow="ALWAYS" styleClass="order-list"/>
+                        <VBox spacing="8" styleClass="manager-action-box">
+                            <Label text="RESTAURANT DETAILS" styleClass="eyebrow"/>
+                            <HBox spacing="8">
+                                <TextField fx:id="restaurantIdField" promptText="ID (e.g. 5)" prefWidth="85" styleClass="form-field"/>
+                                <TextField fx:id="restaurantNameField" promptText="Restaurant Name" HBox.hgrow="ALWAYS" styleClass="form-field"/>
+                            </HBox>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <ComboBox fx:id="restaurantCategoryCombo" editable="true" promptText="Category" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="filter-combo"/>
+                                <CheckBox fx:id="restaurantOpenCheck" text="Open" selected="true"/>
+                            </HBox>
+                            <Button fx:id="restaurantLocationButton" text="Select Restaurant Location"
+                                    onAction="#handleRestaurantLocation" maxWidth="Infinity" styleClass="secondary-button">
+                                <graphic><UiIcon name="pin" size="17"/></graphic>
+                            </Button>
+                            <Label text="Choose a map location or enter both coordinates, then save." wrapText="true" styleClass="muted"/>
+                            <HBox spacing="8">
+                                <TextField fx:id="restaurantLatitudeField" promptText="Latitude (required)" HBox.hgrow="ALWAYS" styleClass="form-field"/>
+                                <TextField fx:id="restaurantLongitudeField" promptText="Longitude (required)" HBox.hgrow="ALWAYS" styleClass="form-field"/>
+                            </HBox>
+                            <HBox spacing="8">
+                                <Button fx:id="saveRestaurantButton" text="Save Restaurant" onAction="#handleSaveRestaurant" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="primary-button"/>
+                                <Button fx:id="toggleOpenButton" text="Toggle Open/Closed" onAction="#handleToggleRestaurantOpen" styleClass="secondary-button"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                    <BorderPane minWidth="320" styleClass="receipt-panel">
+                        <center>
+                            <VBox spacing="12" styleClass="receipt-content">
+                                <HBox alignment="CENTER_LEFT" spacing="10">
+                                    <VBox spacing="3" HBox.hgrow="ALWAYS" minWidth="0">
+                                        <Label fx:id="selectedRestaurantTitle" text="Select a restaurant" styleClass="receipt-title" wrapText="true"/>
+                                        <Label fx:id="selectedRestaurantCategory" text="Menu items" styleClass="muted"/>
+                                    </VBox>
+                                    <Label fx:id="selectedRestaurantBadge" text="—" styleClass="status-badge"/>
+                                </HBox>
+                                <Separator/>
+                                <HBox alignment="CENTER_LEFT">
+                                    <Label text="MENU ITEMS" styleClass="eyebrow" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                    <Button fx:id="newMenuItemButton" text="New Dish" onAction="#handleNewMenuItem" styleClass="text-button">
+                                        <graphic>
+                                            <UiIcon name="plus" size="15"/>
+                                        </graphic>
+                                    </Button>
+                                </HBox>
+                                <ListView fx:id="menuItemsList" VBox.vgrow="ALWAYS" styleClass="order-list"/>
+                                <VBox spacing="8" styleClass="manager-action-box">
+                                    <Label text="MENU ITEM DETAILS" styleClass="eyebrow"/>
+                                    <HBox spacing="8">
+                                        <TextField fx:id="menuItemIdField" promptText="Item ID" prefWidth="85" styleClass="form-field"/>
+                                        <TextField fx:id="menuItemNameField" promptText="Dish Name" HBox.hgrow="ALWAYS" styleClass="form-field"/>
+                                        <TextField fx:id="menuItemPriceField" promptText="Price ($)" prefWidth="95" styleClass="form-field"/>
+                                    </HBox>
+                                    <HBox spacing="10" alignment="CENTER_LEFT">
+                                        <CheckBox fx:id="menuItemAvailableCheck" text="Available for ordering" selected="true"/>
+                                        <Region HBox.hgrow="ALWAYS"/>
+                                        <Button fx:id="saveMenuItemButton" text="Save Dish" onAction="#handleSaveMenuItem" styleClass="primary-button"/>
+                                    </HBox>
+                                </VBox>
+                            </VBox>
+                        </center>
+                    </BorderPane>
+                </items>
+            </SplitPane>
+            <Label fx:id="feedbackLabel" wrapText="true" maxWidth="Infinity" styleClass="feedback" minHeight="24"/>
+        </VBox>
+    </center>
+</BorderPane>

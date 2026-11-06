@@ -177,6 +177,10 @@ public abstract class ManagerPageController implements UserAwareController {
         return UserErrorMessages.message(error);
     }
 
+    protected static String errorMessage(Throwable error, UserErrorMessages.Operation operation) {
+        return UserErrorMessages.message(error, operation);
+    }
+
     public static String statusLabel(OrderStatus status) {
         if (status == null) return "Pending";
         return switch (status) {

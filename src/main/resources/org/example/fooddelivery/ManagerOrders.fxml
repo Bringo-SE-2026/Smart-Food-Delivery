@@ -1,0 +1,168 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.ManagerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ManagerOrdersController">
+    <left>
+        <ManagerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="16" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="5" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Orders &amp; Dispatch" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Manage order status, pricing, driver assignment, and cash payments." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="12">
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="200" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="orders" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="totalOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="Total orders" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="200" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="clock" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="pendingOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="Pending" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="200" styleClass="stat-card">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="truck" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="activeOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="In progress" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="12" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" prefWidth="200" styleClass="stat-card,stat-complete">
+                    <StackPane styleClass="stat-icon">
+                        <UiIcon name="check" size="22"/>
+                    </StackPane>
+                    <VBox spacing="3">
+                        <Label fx:id="deliveredOrdersValue" text="0" styleClass="stat-number"/>
+                        <Label text="Delivered" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+            </HBox>
+            <SplitPane fx:id="ordersSplit" dividerPositions="0.37" VBox.vgrow="ALWAYS" styleClass="orders-split">
+                <items>
+                    <VBox minWidth="235" spacing="10">
+                        <Label text="Order Queue" styleClass="section-heading"/>
+                        <TextField fx:id="searchOrderField" promptText="Filter by order #, customer, or restaurant..." styleClass="search-field"/>
+                        <ComboBox fx:id="statusFilter" maxWidth="Infinity" styleClass="filter-combo"/>
+                        <ListView fx:id="ordersList" VBox.vgrow="ALWAYS" styleClass="order-list"/>
+                    </VBox>
+                    <BorderPane minWidth="340" styleClass="receipt-panel">
+                        <center>
+                            <ScrollPane fx:id="orderDetailsScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="receipt-scroll">
+                                <VBox spacing="15" styleClass="receipt-content">
+                                    <Label fx:id="emptyDetailLabel" text="Select an order from the queue to inspect its receipt, assign a driver, apply pricing, or update its status." wrapText="true" maxWidth="Infinity" styleClass="empty-message"/>
+                                    <VBox fx:id="orderDetail" spacing="15">
+                                        <HBox spacing="10" alignment="TOP_LEFT">
+                                            <VBox spacing="4" minWidth="0" HBox.hgrow="ALWAYS">
+                                                <Label fx:id="detailTitle" styleClass="receipt-title" wrapText="true"/>
+                                                <Label fx:id="detailType" styleClass="muted-small" wrapText="true"/>
+                                            </VBox>
+                                            <Label fx:id="detailStatus" styleClass="status-badge" wrapText="true" minWidth="85"/>
+                                        </HBox>
+                                        <HBox spacing="12" alignment="CENTER_LEFT">
+                                            <StackPane styleClass="restaurant-symbol">
+                                                <UiIcon name="restaurant" size="22"/>
+                                            </StackPane>
+                                            <VBox spacing="3" minWidth="0" HBox.hgrow="ALWAYS">
+                                                <Label text="RESTAURANT &amp; CUSTOMER" styleClass="eyebrow"/>
+                                                <Label fx:id="detailRestaurant" styleClass="item-heading" wrapText="true" maxWidth="Infinity"/>
+                                                <Label fx:id="detailCustomer" styleClass="muted" wrapText="true" maxWidth="Infinity"/>
+                                            </VBox>
+                                        </HBox>
+                                        <Separator/>
+                                        <HBox>
+                                            <Label text="ORDERED ITEMS" styleClass="eyebrow" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                            <Label text="AMOUNT" styleClass="eyebrow"/>
+                                        </HBox>
+                                        <VBox fx:id="orderItems" spacing="10"/>
+                                        <Separator/>
+                                        <VBox spacing="8">
+                                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                                <Label text="Subtotal" styleClass="muted" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="subtotalValue" styleClass="summary-value"/>
+                                            </HBox>
+                                            <HBox alignment="CENTER_LEFT" spacing="10">
+                                                <Label text="Delivery Charge" styleClass="muted" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="deliveryValue" styleClass="summary-value"/>
+                                            </HBox>
+                                            <HBox fx:id="adjustmentRow" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
+                                                <Label fx:id="adjustmentLabel" text="Pricing Adjustment" styleClass="muted" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="adjustmentValue" styleClass="summary-value"/>
+                                            </HBox>
+                                        </VBox>
+                                        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="receipt-total">
+                                            <Label text="Final Bill Total" styleClass="total-caption" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                            <Label fx:id="totalValue" styleClass="total-number"/>
+                                        </HBox>
+                                        <HBox spacing="16">
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="DELIVERY ADDRESS &amp; DISTANCE" styleClass="eyebrow"/>
+                                                <Label fx:id="detailAddress" styleClass="body-text" wrapText="true"/>
+                                                <Label fx:id="detailDistance" styleClass="muted-small"/>
+                                            </VBox>
+                                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                                <Label text="ASSIGNED DRIVER" styleClass="eyebrow"/>
+                                                <Label fx:id="detailDriver" styleClass="body-text" wrapText="true"/>
+                                            </VBox>
+                                        </HBox>
+                                        <Label fx:id="detailPayment" styleClass="payment-note" wrapText="true" maxWidth="Infinity"/>
+                                        <Separator/>
+                                        <VBox spacing="12" styleClass="manager-action-box">
+                                            <Label text="ORDER ACTIONS" styleClass="eyebrow"/>
+                                            <VBox spacing="6">
+                                                <Label text="Pricing Strategy (Pending &amp; Unpaid Orders)" styleClass="form-label"/>
+                                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                                    <ComboBox fx:id="pricingStrategyCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="filter-combo"/>
+                                                    <Button fx:id="applyPricingButton" text="Apply Pricing" onAction="#handleApplyPricing" styleClass="secondary-button"/>
+                                                </HBox>
+                                            </VBox>
+                                            <VBox spacing="6">
+                                                <Label text="Driver Selection &amp; Assignment" styleClass="form-label"/>
+                                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                                    <ComboBox fx:id="driverStrategyCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="filter-combo"/>
+                                                    <Button fx:id="assignDriverButton" text="Assign Driver" onAction="#handleAssignDriver" styleClass="primary-button"/>
+                                                </HBox>
+                                            </VBox>
+                                            <VBox spacing="6">
+                                                <Label text="Cash Payment Collection" styleClass="form-label"/>
+                                                <Label text="Record cash payment only after you have received the cash." styleClass="payment-note" wrapText="true" maxWidth="Infinity"/>
+                                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                                    <TextField fx:id="paymentAmountField" disable="true" promptText="Cash amount ($)" HBox.hgrow="ALWAYS" styleClass="form-field"/>
+                                                    <Button fx:id="recordPaymentButton" disable="true" text="Record Cash Payment" onAction="#handleRecordPayment" styleClass="secondary-button"/>
+                                                </HBox>
+                                            </VBox>
+                                            <VBox spacing="6">
+                                                <Label text="Order Status" styleClass="form-label"/>
+                                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                                    <Button fx:id="advanceStatusButton" text="Advance Status" onAction="#handleAdvanceStatus" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="primary-button"/>
+                                                    <Button fx:id="cancelOrderButton" text="Cancel Order" onAction="#handleCancelOrder" styleClass="danger-button"/>
+                                                </HBox>
+                                            </VBox>
+                                        </VBox>
+                                    </VBox>
+                                </VBox>
+                            </ScrollPane>
+                        </center>
+                    </BorderPane>
+                </items>
+            </SplitPane>
+            <Label fx:id="feedbackLabel" wrapText="true" maxWidth="Infinity" styleClass="feedback" minHeight="24"/>
+        </VBox>
+    </center>
+</BorderPane>
