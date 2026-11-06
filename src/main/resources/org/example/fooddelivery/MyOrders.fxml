@@ -91,8 +91,12 @@
                                                 <Label fx:id="subtotalValue" styleClass="summary-value" minWidth="-Infinity"/>
                                             </HBox>
                                             <HBox alignment="CENTER_LEFT" spacing="10">
-                                                <Label text="Fees / adjustments" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label text="Delivery charge" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                                                 <Label fx:id="deliveryValue" styleClass="summary-value" minWidth="-Infinity"/>
+                                            </HBox>
+                                            <HBox fx:id="adjustmentRow" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
+                                                <Label fx:id="adjustmentLabel" text="Adjustment" styleClass="muted" minWidth="0" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                                <Label fx:id="adjustmentValue" styleClass="summary-value" minWidth="-Infinity"/>
                                             </HBox>
                                         </VBox>
                                         <HBox alignment="CENTER_LEFT" spacing="10" styleClass="receipt-total">
