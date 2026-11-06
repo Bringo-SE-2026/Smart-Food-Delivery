@@ -176,4 +176,7 @@ public abstract class CustomerPageController implements UserAwareController {
     protected static String errorMessage(Throwable error) {
         return UserErrorMessages.message(error);
     }
+    protected static String errorMessage(Throwable error, UserErrorMessages.Operation operation) {
+        return UserErrorMessages.message(error, operation);
+    }
 }

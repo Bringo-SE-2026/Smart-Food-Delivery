@@ -159,14 +159,53 @@ public class MenuController {
     public void initData(Restaurant restaurant, User user) {
         this.currentRestaurant = restaurant;
         this.currentUser = user;
+        this.orderPlaced = false;
+        this.orderSubmitting = false;
+        invalidatePendingSubmission();
 
         lblRestaurantName.setText(restaurant.getName());
         lblCuisine.setText(restaurant.isOpen() ? "OPEN" : "CLOSED");
         lblMinOrder.setText("Minimum Order: $10.00");
 
-        loadMenu();
-        syncFromSharedCart();
-        refreshCartView();
+        if (javafx.application.Platform.isFxApplicationThread()) {
+            javafx.concurrent.Task<List<MenuItem>> loadTask = new javafx.concurrent.Task<>() {
+                @Override
+                protected List<MenuItem> call() {
+                    restaurantRepository.syncFromDatabase();
+                    return restaurantService.getAvailableMenu(currentRestaurant.getId());
+                }
+            };
+            loadTask.setOnSucceeded(e -> {
+                Restaurant live = restaurantRepository.findById(currentRestaurant.getId());
+                if (live != null) {
+                    currentRestaurant = live;
+                    lblCuisine.setText(currentRestaurant.isOpen() ? "OPEN" : "CLOSED");
+                }
+                renderMenuItems(loadTask.getValue());
+                syncFromSharedCart();
+                refreshCartView();
+            });
+            loadTask.setOnFailed(e -> {
+                loadMenu();
+                syncFromSharedCart();
+                refreshCartView();
+                lblCartError.setText(UserErrorMessages.message(
+                        loadTask.getException(), UserErrorMessages.Operation.LOAD));
+            });
+            Thread thread = new Thread(loadTask, "bringo-menu-load");
+            thread.setDaemon(true);
+            thread.start();
+        } else {
+            restaurantRepository.syncFromDatabase();
+            Restaurant live = restaurantRepository.findById(currentRestaurant.getId());
+            if (live != null) {
+                currentRestaurant = live;
+                lblCuisine.setText(currentRestaurant.isOpen() ? "OPEN" : "CLOSED");
+            }
+            loadMenu();
+            syncFromSharedCart();
+            refreshCartView();
+        }
     }
 
     private void syncFromSharedCart() {
@@ -178,18 +217,21 @@ public class MenuController {
 
         List<MenuItem> availableItems = restaurantService.getAvailableMenu(currentRestaurant.getId());
         for (ShoppingCart.Line line : session.cart().lines()) {
-            availableItems.stream()
-                    .filter(m -> m.getId() == line.itemId() && m.isAvailable())
+            MenuItem matched = availableItems.stream()
+                    .filter(m -> m.getId() == line.itemId())
                     .findFirst()
-                    .ifPresent(matched -> cart.put(matched, line.quantity()));
+                    .orElse(new MenuItem(line.itemId(), line.name(), line.unitPrice(), true));
+            cart.put(matched, line.quantity());
         }
     }
 
     private void loadMenu() {
-        menuItemsContainer.getChildren().clear();
-
         List<MenuItem> availableItems = restaurantService.getAvailableMenu(currentRestaurant.getId());
+        renderMenuItems(availableItems);
+    }
 
+    private void renderMenuItems(List<MenuItem> availableItems) {
+        menuItemsContainer.getChildren().clear();
         if (availableItems == null || availableItems.isEmpty()) {
             Label emptyLbl = new Label("No items available currently.");
             emptyLbl.setStyle("-fx-text-fill: #94A3B8; -fx-font-style: italic; -fx-padding: 20;");
