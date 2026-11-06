@@ -10,6 +10,7 @@ import javafx.stage.Stage;
 import org.example.fooddelivery.domain.Order;
 import java.util.Locale;
 import java.util.Objects;
+import javafx.scene.layout.HBox;
 
 public class OrderSuccessController {
     @FXML private Label orderIdValue;
@@ -17,6 +18,9 @@ public class OrderSuccessController {
     @FXML private Label statusValue;
     @FXML private Label subtotalValue;
     @FXML private Label deliveryFeeValue;
+    @FXML private HBox adjustmentRow;
+    @FXML private Label adjustmentCaption;
+    @FXML private Label adjustmentValue;
     @FXML private Label finalTotalValue;
     @FXML private Label addressValue;
     @FXML private Button doneButton;
@@ -34,9 +38,17 @@ public class OrderSuccessController {
         statusValue.setText(order.getOrderStatus() == null
                 ? "Not available" : order.getOrderStatus().name().replace('_', ' '));
         subtotalValue.setText(money(order.getTotalPrice()));
-        double baseDeliveryFee = Math.max(0.0, order.getDeliveryDistance() * 1.5 + (order instanceof org.example.fooddelivery.domain.ExpressOrder exp ? exp.getExpressFee() : 0.0));
-        double adjustment = order.getFinalPrice() - (order.getTotalPrice() + baseDeliveryFee);
-        deliveryFeeValue.setText(Math.abs(adjustment) < 0.005 ? money(baseDeliveryFee) : money(baseDeliveryFee) + (adjustment < 0 ? " (Discount -" + money(Math.abs(adjustment)) + ")" : " (+" + money(adjustment) + ")"));
+        deliveryFeeValue.setText(money(order.getDeliveryCharge()));
+        double adjustment = order.getPriceAdjustment();
+        boolean hasAdjustment = Math.abs(adjustment) > 0.005;
+        if (adjustmentRow != null) {
+            adjustmentRow.setVisible(hasAdjustment);
+            adjustmentRow.setManaged(hasAdjustment);
+        }
+        if (hasAdjustment && adjustmentCaption != null && adjustmentValue != null) {
+            adjustmentCaption.setText(adjustment < 0 ? "Promotional discount" : "Peak-hour adjustment");
+            adjustmentValue.setText((adjustment < 0 ? "- " : "+ ") + money(Math.abs(adjustment)));
+        }
         finalTotalValue.setText(money(order.getFinalPrice()));
         String address = text(order.getDeliveryAddress());
         addressValue.setText(address);
@@ -52,6 +64,9 @@ public class OrderSuccessController {
             warningLabel.setVisible(hasWarning);
             warningLabel.setManaged(hasWarning);
         }
+    }
+    public String getWarningText() {
+        return warningLabel != null ? warningLabel.getText() : "";
     }
     private static String text(String text) {
         return text == null || text.isBlank() ? "Not provided" : text.trim();

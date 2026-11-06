@@ -35,6 +35,7 @@
    <VBox spacing="9" styleClass="payment-summary">
     <HBox alignment="CENTER_LEFT"><Label text="Subtotal" styleClass="summary-label"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="subtotalValue" styleClass="summary-value"/></HBox>
     <HBox alignment="CENTER_LEFT"><Label text="Delivery fee" styleClass="summary-label"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="deliveryFeeValue" styleClass="summary-value"/></HBox>
+    <HBox fx:id="adjustmentRow" alignment="CENTER_LEFT" visible="false" managed="false"><Label fx:id="adjustmentCaption" text="Adjustment" styleClass="summary-label"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="adjustmentValue" styleClass="summary-value"/></HBox>
     <HBox alignment="CENTER_LEFT" styleClass="final-total-row"><Label text="Final Total" styleClass="final-total-caption"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="finalTotalValue" styleClass="final-total-value"/></HBox>
    </VBox>
    <VBox spacing="6" styleClass="delivery-address"><Label text="DELIVERY ADDRESS" styleClass="detail-caption"/>

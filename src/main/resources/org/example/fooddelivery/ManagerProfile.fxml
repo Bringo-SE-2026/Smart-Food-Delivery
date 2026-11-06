@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import org.example.fooddelivery.presentation.UiIcon?>
+<?import org.example.fooddelivery.presentation.ManagerSidebar?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" prefWidth="900" prefHeight="550" minWidth="820" minHeight="500" styleClass="app-root" stylesheets="@customer-theme.css" fx:controller="org.example.fooddelivery.presentation.ManagerProfileController">
+    <left>
+        <ManagerSidebar fx:id="sidebar"/>
+    </left>
+    <center>
+        <VBox spacing="18" styleClass="customer-content">
+            <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
+                <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Profile" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
+                    <Label text="Update your personal details and contact information." styleClass="subtitle" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+                <VBox spacing="18" styleClass="scroll-content">
+                    <HBox spacing="19" alignment="CENTER_LEFT" styleClass="identity-banner">
+                        <StackPane styleClass="profile-avatar" minWidth="72" minHeight="72" maxWidth="72" maxHeight="72">
+                            <Label fx:id="avatarInitials" styleClass="avatar-initials"/>
+                        </StackPane>
+                        <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="profileName" styleClass="profile-name" wrapText="true" maxWidth="Infinity"/>
+                            <Label fx:id="accountUsername" styleClass="profile-username" wrapText="true" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+                    <VBox spacing="16" styleClass="profile-card">
+                        <Label text="Personal details" styleClass="section-heading"/>
+                        <VBox spacing="6">
+                            <Label text="USERNAME / EMAIL" styleClass="eyebrow"/>
+                            <Label fx:id="usernameValue" styleClass="body-text" wrapText="true" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox spacing="6">
+                            <Label text="FULL NAME" styleClass="eyebrow"/>
+                            <TextField fx:id="fullNameField" promptText="Full Name" onAction="#handleSaveProfile" styleClass="form-field"/>
+                        </VBox>
+                        <VBox spacing="6">
+                            <Label text="PHONE NUMBER" styleClass="eyebrow"/>
+                            <TextField fx:id="phoneField" promptText="Phone Number" onAction="#handleSaveProfile" styleClass="form-field"/>
+                        </VBox>
+                        <VBox spacing="6">
+                            <Label text="ADDRESS" styleClass="eyebrow"/>
+                            <TextField fx:id="addressField" promptText="Address" onAction="#handleSaveProfile" styleClass="form-field"/>
+                        </VBox>
+                        <HBox spacing="10" alignment="CENTER_RIGHT">
+                            <Button fx:id="saveProfileButton" text="Save Changes" onAction="#handleSaveProfile" styleClass="primary-button"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+            <HBox alignment="CENTER_LEFT" spacing="15">
+                <Label fx:id="feedbackLabel" styleClass="feedback" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                <Button text="Back to Dashboard" onAction="#handleDashboard" styleClass="secondary-button" fx:id="backDashboardButton">
+                    <graphic>
+                        <UiIcon name="home" size="17"/>
+                    </graphic>
+                </Button>
+            </HBox>
+        </VBox>
+    </center>
+</BorderPane>

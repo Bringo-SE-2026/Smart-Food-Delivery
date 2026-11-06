@@ -6,7 +6,7 @@ public class PromotionalPricingStrategy implements PricingStrategy {
 
     @Override
     public double calculateFinalPrice(double baseTotal, double deliveryDistance) {
-        if (baseTotal < 0 || deliveryDistance < 0) {
+        if (!Double.isFinite(baseTotal) || !Double.isFinite(deliveryDistance) || baseTotal < 0 || deliveryDistance < 0) {
             throw new IllegalArgumentException("Distance and base total must be non-negative");
         }
         return (baseTotal * DISCOUNT_MULTIPLIER) + (deliveryDistance * RATE_PER_KM);
