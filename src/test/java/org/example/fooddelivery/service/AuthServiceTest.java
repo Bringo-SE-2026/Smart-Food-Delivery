@@ -2,6 +2,7 @@ package org.example.fooddelivery.service;
 import org.example.fooddelivery.domain.User;
 import org.junit.jupiter.api.Test;
 import org.example.fooddelivery.persistence.UserRepository;
+import org.example.fooddelivery.domain.Role;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -81,6 +82,21 @@ public class AuthServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> auth.login("Display Customer", "secret99"));
         assertEquals(account.getUsername(), auth.login("username-only-login", "secret99").getUsername());
+    }
+    @Test
+    void testRegisterUserAndRejectDuplicate() {
+        UserRepository userRepository = new UserRepository();
+        AuthService authService = new AuthService(userRepository);
+
+        User newUser = new User("Lina_" + System.nanoTime(), "pass123", Role.Customer);
+        User registered = authService.register(newUser);
+        assertNotNull(registered);
+        assertEquals(Role.Customer, registered.getRole());
+
+        assertThrows(IllegalArgumentException.class, () -> authService.register(newUser));
+        assertThrows(IllegalArgumentException.class, () -> authService.register(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> authService.register(new User("", "123", Role.Customer)));
     }
 
 }

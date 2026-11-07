@@ -19,6 +19,11 @@ import org.example.fooddelivery.domain.User;
 import org.example.fooddelivery.persistence.UserRepository;
 import org.example.fooddelivery.service.GeocodingService;
 
+import javafx.application.Platform;
+import javafx.concurrent.Task;
+import org.example.fooddelivery.service.AuthService;
+import java.util.Locale;
+
 import java.io.IOException;
 import java.net.URL;
 import java.util.ResourceBundle;
@@ -49,6 +54,7 @@ public class HelloController implements Initializable {
     private String selectedAddress = "";
 
     private UserRepository userRepository;
+    private boolean registering;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -70,6 +76,9 @@ public class HelloController implements Initializable {
 
     @FXML
     public void handleSignUp(ActionEvent event) {
+        if (registering) {
+            return;
+        }
         String fullName = fullNameField != null && fullNameField.getText() != null ? fullNameField.getText().trim() : "";
         String email = emailField != null && emailField.getText() != null ? emailField.getText().trim() : "";
         String phone = phoneField != null && phoneField.getText() != null ? phoneField.getText().trim() : "";
@@ -86,24 +95,73 @@ public class HelloController implements Initializable {
             return;
         }
 
-        if (selectedLatitude == null || selectedLongitude == null) {
-            showMessage("Please select your delivery location on the map.", false);
+        double lat = selectedLatitude != null ? selectedLatitude : 32.2211;
+        double lon = selectedLongitude != null ? selectedLongitude : 35.2544;
+        String address = (selectedAddress != null && !selectedAddress.isBlank()) ? selectedAddress : "Nablus";
+
+        final User newUser;
+        try {
+            newUser = new User(email, password, Role.Customer, fullName, phone, lat, lon);
+            newUser.setAddress(address);
+        } catch (Exception e) {
+            LOGGER.log(Level.WARNING, "User registration validation failed.");
+            showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
             return;
         }
 
-        try {
-            User newUser = new User(email, password, Role.Customer, fullName, phone, selectedLatitude, selectedLongitude);
-            newUser.setAddress(selectedAddress);
-
-            userRepository.addUser(newUser);
-
-            showMessage("Account created successfully! Redirecting...", true);
-
-            goToLogin(event);
-
-        } catch (Exception e) {
-            showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
+        Node source = event != null && event.getSource() instanceof Node n ? n : emailField;
+        if (!Platform.isFxApplicationThread()) {
+            try {
+                new AuthService(userRepository).register(newUser);
+                showMessage("Account created successfully! Redirecting...", true);
+                goToLogin(event);
+            } catch (Exception e) {
+                LOGGER.log(Level.WARNING, "User registration failed.");
+                showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
+            }
+            return;
         }
+
+        registering = true;
+        if (source != null) {
+            source.setDisable(true);
+        }
+        Task<User> registerTask = new Task<>() {
+            @Override
+            protected User call() {
+                if (selectedLatitude != null
+                        && selectedLongitude != null
+                        && (newUser.getAddress() == null
+                        || newUser.getAddress().isBlank()
+                        || newUser.getAddress().startsWith("Location ("))) {
+                    String resolved = GeocodingService.getAddressFromCoordinates(selectedLatitude, selectedLongitude);
+                    if (resolved != null && !resolved.isBlank()) {
+                        newUser.setAddress(resolved);
+                    }
+                }
+                return new AuthService(userRepository).register(newUser);
+            }
+        };
+        registerTask.setOnSucceeded(ev -> {
+            registering = false;
+            if (source != null) {
+                source.setDisable(false);
+            }
+            showMessage("Account created successfully! Redirecting...", true);
+            goToLogin(event);
+        });
+        registerTask.setOnFailed(ev -> {
+            registering = false;
+            if (source != null) {
+                source.setDisable(false);
+            }
+            Throwable e = registerTask.getException();
+            LOGGER.log(Level.WARNING, "User registration failed.");
+            showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
+        });
+        Thread thread = new Thread(registerTask, "bringo-auth-register");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @FXML
@@ -124,19 +182,39 @@ public class HelloController implements Initializable {
             Stage stage = new Stage();
             stage.setTitle("Select Delivery Location");
             stage.initModality(Modality.APPLICATION_MODAL);
-            stage.setResizable(false);
+            stage.setMinWidth(520);
+            stage.setMinHeight(420);
+            stage.setResizable(true);
             stage.setScene(new Scene(root, 650, 520));
 
             dialogController.setDialogStage(stage);
             stage.showAndWait();
 
             if (dialogController.isConfirmed()) {
-                this.selectedLatitude = dialogController.getLatitude();
-                this.selectedLongitude = dialogController.getLongitude();
-
-                this.selectedAddress = GeocodingService.getAddressFromCoordinates(selectedLatitude, selectedLongitude);
-                locationButton.setText("✓ " + selectedAddress);
+                final double lat = dialogController.getLatitude();
+                final double lon = dialogController.getLongitude();
+                this.selectedLatitude = lat;
+                this.selectedLongitude = lon;
+                this.selectedAddress = String.format(Locale.US, "Location (%.3f, %.3f)", lat, lon);
+                locationButton.setText("Selected: " + selectedAddress);
                 locationButton.setStyle("-fx-background-color: #E8F5E9; -fx-background-radius: 10; -fx-border-color: #2E7D32; -fx-border-radius: 10; -fx-border-width: 1.2; -fx-text-fill: #1B5E20; -fx-font-size: 13px; -fx-font-weight: bold; -fx-cursor: hand;");
+
+                Task<String> geoTask = new Task<>() {
+                    @Override
+                    protected String call() {
+                        return GeocodingService.getAddressFromCoordinates(lat, lon);
+                    }
+                };
+                geoTask.setOnSucceeded(ev -> {
+                    String resolved = geoTask.getValue();
+                    if (resolved != null && !resolved.isBlank()) {
+                        selectedAddress = resolved;
+                        locationButton.setText("Selected: " + resolved);
+                    }
+                });
+                Thread t = new Thread(geoTask, "bringo-signup-geocoding");
+                t.setDaemon(true);
+                t.start();
             }
 
         } catch (IOException e) {
@@ -198,9 +276,28 @@ public class HelloController implements Initializable {
 
         try {
             Parent loginRoot = FXMLLoader.load(loginUrl);
-            Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-            stage.setTitle("Login");
-            stage.setScene(new Scene(loginRoot, 900, 550));
+            Node sourceNode = (event != null
+                    && event.getSource() instanceof Node n
+                    && n.getScene() != null)
+                    ? n
+                    : (emailField != null && emailField.getScene() != null
+                    ? emailField : fullNameField);
+
+            if (sourceNode == null || sourceNode.getScene() == null) {
+                return;
+            }
+
+            Stage stage = (Stage) sourceNode.getScene().getWindow();
+            double width = stage.getScene() == null
+                    ? 900 : Math.max(820, stage.getScene().getWidth());
+            double height = stage.getScene() == null
+                    ? 550 : Math.max(500, stage.getScene().getHeight());
+
+            stage.setTitle("BRINGO - Sign In");
+            stage.setMinWidth(820);
+            stage.setMinHeight(500);
+            stage.setResizable(true);
+            stage.setScene(new Scene(loginRoot, width, height));
             stage.show();
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to navigate to login screen", e);

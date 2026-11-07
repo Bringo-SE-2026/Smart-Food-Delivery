@@ -176,7 +176,7 @@ public class LoginController implements Initializable {
     public void goToSignUp(ActionEvent event) {
         URL signUpUrl = getClass().getResource("/org/example/fooddelivery/Sign up soft.fxml");
         if (signUpUrl == null) {
-            LOGGER.log(Level.WARNING, "Sign up FXML file not found at /org/example/fooddelivery/Sign up soft.fxml");
+            LOGGER.log(Level.WARNING, "Sign up FXML file not found");
             showError("Sign Up screen is not available.");
             return;
         }
@@ -184,15 +184,19 @@ public class LoginController implements Initializable {
         try {
             Parent root = FXMLLoader.load(signUpUrl);
             Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-            stage.setTitle("Sign up");
-            stage.setScene(new Scene(root, 900, 550));
+            double width = stage.getScene() == null ? 900 : Math.max(820, stage.getScene().getWidth());
+            double height = stage.getScene() == null ? 550 : Math.max(540, stage.getScene().getHeight());
+            stage.setTitle("BRINGO - Sign Up");
+            stage.setMinWidth(820);
+            stage.setMinHeight(540);
+            stage.setResizable(true);
+            stage.setScene(new Scene(root, width, height));
             stage.show();
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to open Sign Up screen", e);
             showError("Could not open sign up page.");
         }
     }
-
     private void showError(String message) {
         if (errorLabel != null) {
             errorLabel.setText(message);
