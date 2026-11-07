@@ -14,6 +14,7 @@ class CheckoutInputBoundaryTest {
     private RestaurantRepository restaurants;
     private OrderRepository orders;
     private CustomerServices service;
+    private UserRepository users;
     private User customer;
     private Restaurant restaurant;
     private MenuItem meal;
@@ -23,7 +24,8 @@ class CheckoutInputBoundaryTest {
         DatabaseConnection.setDatabaseUrlForTesting("");
         restaurants = RestaurantRepository.createIsolated();
         orders = spy(OrderRepository.createIsolated());
-        service = new CustomerServices(restaurants, orders, UserRepository.createIsolated(), DriverRepository.createIsolated());
+        users = spy(UserRepository.createIsolated());
+        service = new CustomerServices(restaurants, orders, users, DriverRepository.createIsolated());
         customer = new User("checkout-boundary", "fixture", Role.Customer);
         customer.setAddress("Nablus");
         restaurant = restaurants.findById(1);
@@ -148,5 +150,93 @@ class CheckoutInputBoundaryTest {
                 CustomerServices.resolveDestinationCoordinates(customer, "Cairo"), 0.00001);
         assertEquals(new CustomerServices.Quote(0, 0, 0),
                 service.quote((ShoppingCart) null, customer, null));
+    }
+
+    @Test
+    void testCheckoutRejectsMeaninglessAddressBeforeCreatingOrder() {
+        var cart = snapshot(meal, 1);
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> service.checkout(customer, cart, "12345"));
+
+        assertEquals("Invalid delivery address.", failure.getMessage());
+        assertNoCreation();
+        verify(users, never()).updateUser(any());
+    }
+
+    @Test
+    void testCheckoutRejectsRemovedItemWhenOtherMenuItemsRemain() {
+        var cart = snapshot(meal, 1);
+        restaurant.getMenu().removeIf(item -> item.getId() == meal.getId());
+        assertFalse(restaurant.getMenu().isEmpty());
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> service.checkout(customer, cart, "Nablus"));
+
+        assertEquals("Item '" + meal.getName() + "' was removed from the menu.", failure.getMessage());
+        assertNoCreation();
+    }
+
+    @Test
+    void testCompletedCheckoutReturnsRecordedOrderAfterCacheMiss() {
+        var cart = snapshot(meal, 1);
+        Order original = service.checkout(customer, cart, "Nablus");
+        var notifications = service.notifications(customer);
+        doReturn(null).when(orders).findById(original.getOrderID());
+
+        Order retry = service.checkout(customer, cart, "Nablus");
+
+        assertSame(original, retry);
+        verify(orders).allocateOrderId();
+        verify(orders).insertOrder(original);
+        verify(users, never()).updateUser(any());
+        assertEquals(notifications, service.notifications(customer));
+    }
+
+    @Test
+    void testCancelledOrderFromAnotherWorkflowSkipsPendingProfileRetry() {
+        assertTerminalReplaySkipsProfileRetry(OrderStatus.CANCELLED);
+    }
+
+    @Test
+    void testDeliveredOrderFromAnotherWorkflowSkipsPendingProfileRetry() {
+        assertTerminalReplaySkipsProfileRetry(OrderStatus.DELIVERED);
+    }
+
+    private void assertTerminalReplaySkipsProfileRetry(OrderStatus status) {
+        var cart = snapshot(meal, 1);
+        doThrow(new IllegalStateException("Profile unavailable")).when(users).updateUser(any());
+        Order original = service.checkout(customer, cart, "Rafidia, Nablus");
+        assertNotNull(service.getLastCheckoutWarning());
+        Order terminal = StandardOrder.restoreFromDatabase(original.getOrderID(), customer,
+                restaurant, original.getOrderItemList(), original.getTotalPrice(),
+                original.getDeliveryDistance(), original.getDeliveryAddress(), null,
+                original.getFinalPrice(), status == OrderStatus.DELIVERED, status, original.getCreatedAt());
+        doReturn(terminal).when(orders).findById(original.getOrderID());
+
+        Order retry = service.checkout(customer, cart, "Rafidia, Nablus");
+
+        assertSame(terminal, retry);
+        assertNull(service.getLastCheckoutWarning());
+        assertEquals("Nablus", customer.getAddress());
+        verify(users).updateUser(any());
+        verify(orders).allocateOrderId();
+        verify(orders).insertOrder(original);
+    }
+
+    @Test
+    void testCheckoutWithoutProfileRepositoryUpdatesSessionAddress() {
+        OrderRepository isolatedOrders = OrderRepository.createIsolated();
+        CustomerServices local = new CustomerServices(restaurants, isolatedOrders, null,
+                DriverRepository.createIsolated());
+        var cart = snapshot(meal, 1);
+
+        Order created = local.checkout(customer, cart, "Rafidia, Nablus");
+
+        assertSame(created, isolatedOrders.findById(created.getOrderID()));
+        assertEquals("Rafidia, Nablus", customer.getAddress());
+        assertEquals(32.2265, customer.getLatitude());
+        assertEquals(35.2320, customer.getLongitude());
+        assertNull(local.getLastCheckoutWarning());
     }
 }

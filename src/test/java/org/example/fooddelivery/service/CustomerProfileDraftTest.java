@@ -218,4 +218,99 @@ class CustomerProfileDraftTest {
         users.updateUser(draft.toUser()); assertProfile(candidate, users.findByUsername(sessionUser.getUsername()));
         assertProfile(before, sessionUser);
     }
+
+    @Test
+    void testAssigningIdenticalAddressKeepsPendingMapRequest() {
+        var draft = new CustomerProfileDraft(saved());
+        var pending = draft.beginLocation(true, 32.0, 35.0);
+
+        draft.setAddress(draft.address());
+
+        assertTrue(draft.isCurrent(pending));
+        assertTrue(draft.acceptLocation(pending, "Selected street"));
+        assertEquals("Selected street", draft.toUser().getAddress());
+    }
+
+    @Test
+    void testMissingLongitudeLeavesPreviousMapRequestCurrent() {
+        var draft = new CustomerProfileDraft(saved());
+        var pending = draft.beginLocation(true, 32.0, 35.0);
+
+        assertNull(draft.beginLocation(true, 31.0, null));
+
+        assertTrue(draft.isCurrent(pending));
+        assertTrue(draft.acceptLocation(pending, "Selected street"));
+        assertEquals(35.0, draft.toUser().getLongitude());
+    }
+
+    @Test
+    void testNullCallbackTokenCannotReplaceOrRejectPendingSelection() {
+        var draft = new CustomerProfileDraft(saved());
+        var pending = draft.beginLocation(true, 32.0, 35.0);
+
+        assertFalse(draft.acceptLocation(null, "Unrelated street"));
+        assertFalse(draft.rejectLocation(null));
+
+        assertTrue(draft.isCurrent(pending));
+    }
+
+    @Test
+    void testMissingGeocodedAddressLeavesRequestAvailableForRecovery() {
+        var draft = new CustomerProfileDraft(saved());
+        var pending = draft.beginLocation(true, 32.0, 35.0);
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> draft.acceptLocation(pending, null));
+
+        assertEquals("Invalid delivery address.", failure.getMessage());
+        assertTrue(draft.isCurrent(pending));
+        assertTrue(draft.acceptLocation(pending, "Recovered street"));
+        assertEquals(32.0, draft.toUser().getLatitude());
+    }
+
+    @Test
+    void testExistingRecognizedAddressWithoutCoordinatesResolvesOnSave() {
+        User user = saved();
+        user.setAddress("Nablus");
+        user.setLatitude(null);
+        user.setLongitude(null);
+        var draft = new CustomerProfileDraft(user);
+
+        User candidate = draft.toUser();
+
+        assertEquals(32.2250, candidate.getLatitude());
+        assertEquals(35.2600, candidate.getLongitude());
+        assertNull(user.getLatitude());
+        assertNull(user.getLongitude());
+    }
+
+    @Test
+    void testLegacyProfileWithOneCoordinateRejectsSaveUntilCorrected() {
+        User user = saved();
+        user.setLatitude(null);
+        var draft = new CustomerProfileDraft(user);
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, draft::toUser);
+
+        assertEquals("Latitude and longitude must both be provided or both be null.", failure.getMessage());
+        assertEquals(user.getAddress(), draft.address());
+        draft.setAddress("Nablus");
+        assertEquals(32.2250, draft.toUser().getLatitude());
+    }
+
+    @Test
+    void testBlankAddressEditsCanBeFollowedByRecognizedReplacement() {
+        User user = saved();
+        user.setAddress(null);
+        var draft = new CustomerProfileDraft(user);
+
+        draft.setAddress(" ");
+        assertNull(draft.toUser().getAddress());
+        draft.setAddress("Nablus");
+
+        User candidate = draft.toUser();
+        assertEquals("Nablus", candidate.getAddress());
+        assertEquals(32.2250, candidate.getLatitude());
+        assertEquals(35.2600, candidate.getLongitude());
+    }
 }
