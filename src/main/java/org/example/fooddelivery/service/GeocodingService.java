@@ -7,6 +7,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -22,14 +23,13 @@ public class GeocodingService {
 
 
     public static String getAddressFromCoordinates(double lat, double lon) {
-        System.out.printf("📍 [Geocoding] Querying: Lat=%.5f, Lng=%.5f%n", lat, lon);
 
         try {
             String urlStr = String.format(Locale.US,
                     "https://nominatim.openstreetmap.org/reverse?format=json&lat=%f&lon=%f&zoom=18&addressdetails=1&accept-language=ar",
                     lat, lon);
 
-            URL url = new URL(urlStr);
+            URL url = URI.create(urlStr).toURL();
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BringoFoodDelivery/1.0");
@@ -76,7 +76,7 @@ public class GeocodingService {
             LOGGER.log(Level.WARNING, "Geocoding connection issue: {0}", e.getMessage());
         }
 
-        return String.format(Locale.US, "موقعك (%.3f, %.3f)", lat, lon);
+        return String.format(Locale.US, "Location (%.3f, %.3f)", lat, lon);
     }
 
 

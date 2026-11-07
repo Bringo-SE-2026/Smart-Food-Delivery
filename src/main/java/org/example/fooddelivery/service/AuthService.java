@@ -12,31 +12,37 @@ public class AuthService {
     }
 
     public User login(String userName, String password) {
-        if (userName == null || userName.trim().isEmpty() || password == null || password.trim().isEmpty()) {
+        if (userName == null || userName.trim().isEmpty()
+                || password == null || password.trim().isEmpty()) {
             throw new IllegalArgumentException("Username and password must not be empty");
         }
 
-        User user = userRepository.findByUsername(userName);
+        User user = userRepository.findByUsername(userName.trim());
         if (user == null) {
             throw new IllegalArgumentException("User not found");
         }
 
-        if (!password.equals(user.getPassword())) {
+        String storedPassword = user.getPassword();
+        if (storedPassword == null || !password.equals(storedPassword)) {
             throw new IllegalArgumentException("Invalid password");
+        }
+
+        if (user.getRole() == null) {
+            user.setRole(Role.Customer);
         }
 
         return user;
     }
 
     public User register(User user) {
-        if (user == null
-                || user.getUsername() == null
-                || user.getUsername().trim().isEmpty()
-                || user.getPassword() == null
-                || user.getPassword().trim().isEmpty()) {
+        if (user == null || user.getUsername() == null || user.getUsername().trim().isEmpty()
+                || user.getPassword() == null || user.getPassword().trim().isEmpty()) {
             throw new IllegalArgumentException("Username and password must not be empty");
         }
-        user.setRole(Role.Customer);
+        user.setUsername(user.getUsername().trim());
+        if (user.getRole() == null) {
+            user.setRole(Role.Customer);
+        }
         userRepository.addUser(user);
         return user;
     }

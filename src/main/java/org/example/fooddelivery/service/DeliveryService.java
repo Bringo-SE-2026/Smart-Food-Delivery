@@ -27,6 +27,10 @@ public class DeliveryService {
         }
     }
 
+    private void notifyObservers(Order order) {
+        notifyObservers(order, false);
+    }
+
     private void notifyObservers(Order order, boolean persisted) {
         for (OrderObserver observer : observers) {
             if (persisted && observer instanceof DurableOrderObserver) continue;
@@ -40,10 +44,21 @@ public class DeliveryService {
 
     public void assignDriver(Order order) {
         synchronized (DriverRepository.class) {
-            Driver driver = selectEligibleDriver(order, this.driverSelectionStrategy);
-            order.setDriver(driver);
+            reserveDriver(order, this.driverSelectionStrategy);
+            notifyObservers(order);
+        }
+    }
+
+    public Driver reserveDriver(Order order, DriverSelectionStrategy strategyOverride) {
+        synchronized (DriverRepository.class) {
+            Driver driver = selectEligibleDriver(order, strategyOverride);
             driver.setAvailable(false);
-            notifyObservers(order, false);
+            Driver canonical = driverRepository.findById(driver.getDriverID());
+            if (canonical != null && canonical != driver) {
+                canonical.setAvailable(false);
+            }
+            order.setDriver(driver);
+            return driver;
         }
     }
 

@@ -12,16 +12,25 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import org.example.fooddelivery.domain.Role;
+import org.example.fooddelivery.domain.User;
+import org.example.fooddelivery.service.ManagerServices;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.*;
 import static org.mockito.Mockito.*;
 class CatalogCreationTest {
     @BeforeEach
     void setup() {
         DatabaseConnection.resetConnectionState();
+        RestaurantRepository.resetSharedStorage();
     }
 
     @AfterEach
     void cleanup() {
         DatabaseConnection.resetConnectionState();
+        RestaurantRepository.resetSharedStorage();
     }
 
     private static Restaurant restaurant(int id, String name) {
@@ -160,6 +169,321 @@ class CatalogCreationTest {
             var failure = assertThrows(IllegalStateException.class, () -> repo.createRestaurant(restaurant(0, "Failed")));
             assertSame(commit, failure.getCause()); assertSame(rollback, commit.getSuppressed()[0]);
             assertNull(repo.findById(50)); assertRestaurantEquals(before, repo.findById(1));
+        }
+    }
+
+    @Test
+    void concurrentCreationAcrossSharedRepositoriesHasPositiveUniqueGlobalIds() throws Exception {
+        RestaurantRepository a = new RestaurantRepository(), b = new RestaurantRepository();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Restaurant>> work = new ArrayList<>();
+            for (int i = 0; i < 80; i++) {
+                final int n = i;
+                work.add(pool.submit(() -> {
+                    start.await();
+                    RestaurantRepository repo = n % 2 == 0 ? a : b;
+                    Restaurant saved = repo.createRestaurant(restaurant(0, "Restaurant " + n));
+                    repo.createMenuItem(saved.getId(), item(0, "Dish " + n));
+                    return saved;
+                }));
+            }
+            start.countDown();
+            Set<Integer> ids = new HashSet<>(), items = new HashSet<>();
+            for (Future<Restaurant> future : work) {
+                Restaurant result = future.get(10, TimeUnit.SECONDS);
+                assertTrue(result.getId() > 2);
+                assertTrue(ids.add(result.getId()));
+                var menu = b.findById(result.getId()).getMenu();
+                assertEquals(1, menu.size());
+                assertTrue(menu.get(0).getId() > 3);
+                assertTrue(items.add(menu.get(0).getId()));
+            }
+            assertEquals(82, a.getAllRestaurants().size());
+            assertEquals(80, items.size());
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void invalidWritesDoNotMutateStorageOrOpenJdbc() {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        DatabaseConnection.setConnectionSupplier(() -> {
+            throw new AssertionError("Validation must precede connection");
+        });
+        for (int id : new int[]{-1, Integer.MIN_VALUE}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.createRestaurant(restaurant(id, "Bad")));
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.createMenuItem(1, item(id, "Bad")));
+        }
+        for (String name : Arrays.asList(null, "", "  ")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.createRestaurant(restaurant(0, name)));
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.createMenuItem(1, item(0, name)));
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.saveMenuItem(1, item(1, name)));
+        }
+        for (double price : new double[]{0, -1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.createMenuItem(1, new MenuItem(0, "Bad", price, true)));
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.saveMenuItem(1, new MenuItem(1, "Bad", price, true)));
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> repo.saveRestaurant(restaurant(0, "Bad")));
+        assertThrows(IllegalArgumentException.class,
+                () -> repo.saveMenuItem(1, item(0, "Bad")));
+        assertRestaurantEquals(before, repo.findById(1));
+    }
+
+    @Test
+    void memoryExhaustionFailsWithoutWrappingOrChangingStorage() {
+        var repo = RestaurantRepository.createIsolated();
+        repo.createRestaurant(restaurant(Integer.MAX_VALUE, "Last"));
+        repo.createMenuItem(1, item(Integer.MAX_VALUE, "Last item"));
+        assertThrows(IllegalStateException.class,
+                () -> repo.createRestaurant(restaurant(0, "Overflow")));
+        assertThrows(IllegalStateException.class,
+                () -> repo.createMenuItem(1, item(0, "Overflow")));
+        assertEquals(3, repo.getAllRestaurants().size());
+        assertEquals(3, repo.findById(1).getMenu().size());
+        assertEquals(Integer.MAX_VALUE, repo.findById(1).getMenu().get(2).getId());
+    }
+
+    @Test
+    void concurrentDuplicateExplicitCreationHasExactlyOneWinner() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        var pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> create = () -> {
+            start.await();
+            try {
+                repo.createRestaurant(restaurant(10, "Only one"));
+                return true;
+            } catch (IllegalArgumentException expected) {
+                return false;
+            }
+        };
+        try {
+            var a = pool.submit(create);
+            var b = pool.submit(create);
+            start.countDown();
+            assertNotEquals(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            assertEquals(3, repo.getAllRestaurants().size());
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void managerCreationAndEditingRetainAuthorizationAndReturnGeneratedIdentity() {
+        var repo = RestaurantRepository.createIsolated();
+        var service = new ManagerServices(
+                repo, OrderRepository.createIsolated(),
+                DriverRepository.createIsolated(), UserRepository.createIsolated());
+        User manager = new User("manager", "pass", Role.Manger);
+        User customer = new User("customer", "pass", Role.Customer);
+
+        assertThrows(SecurityException.class,
+                () -> service.createRestaurant(customer, restaurant(0, "Blocked")));
+        assertThrows(SecurityException.class,
+                () -> service.createMenuItem(customer, 1, item(0, "Blocked")));
+
+        Restaurant created = service.createRestaurant(manager, restaurant(0, "Created"));
+        service.createMenuItem(manager, created.getId(), item(0, "Created dish"));
+        created.setName("Edited");
+        service.saveRestaurant(manager, created);
+
+        assertEquals("Edited", repo.findById(created.getId()).getName());
+        assertEquals(1, repo.findById(created.getId()).getMenu().size());
+    }
+
+    @Test
+    void jdbcUsesOwnedGlobalSequencesAndCommitsBeforeCacheMutation() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        try (Jdbc db = new Jdbc()) {
+            java.util.concurrent.atomic.AtomicInteger commits =
+                    new java.util.concurrent.atomic.AtomicInteger();
+            doAnswer(call -> {
+                if (commits.getAndIncrement() == 0) {
+                    assertNull(repo.findById(50));
+                } else {
+                    assertTrue(repo.findById(1).getMenu().stream().noneMatch(i -> i.getId() == 50));
+                }
+                return null;
+            }).when(db.conn).commit();
+
+            assertEquals(50, repo.createRestaurant(restaurant(0, "DB generated")).getId());
+            assertEquals(50, repo.createMenuItem(1, item(0, "DB dish")).getId());
+            assertTrue(db.sql.contains(
+                    "SELECT nextval(pg_get_serial_sequence('restaurants', 'restaurant_id'))"));
+            assertTrue(db.sql.contains(
+                    "SELECT nextval(pg_get_serial_sequence('menu_items', 'item_id'))"));
+            assertTrue(db.sql.stream().noneMatch(s ->
+                    s.contains("ON CONFLICT") || s.contains("MAX(") || s.contains("setval")));
+
+            var order = inOrder(db.conn, db.lock, db.sequence, db.insert);
+            order.verify(db.conn).setAutoCommit(false);
+            order.verify(db.lock).executeQuery();
+            order.verify(db.sequence).executeQuery();
+            order.verify(db.insert).executeUpdate();
+            order.verify(db.conn).commit();
+            verify(db.conn, times(2)).commit();
+            verify(db.conn, never()).rollback();
+        }
+    }
+
+    @Test
+    void jdbcSkipsOccupiedExplicitIdsWithoutReseeding() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        try (Jdbc db = new Jdbc()) {
+            when(db.values.getLong(1)).thenReturn(1L, 2L, 51L);
+            when(db.occupied.next()).thenReturn(true, true, false);
+            assertEquals(51, repo.createRestaurant(restaurant(0, "Next free")).getId());
+            verify(db.sequence, times(3)).executeQuery();
+            verify(db.insert).setInt(1, 51);
+            assertEquals("Burger King", repo.findById(1).getName());
+        }
+    }
+
+    @Test
+    void jdbcUpdatesUseExistingIdentityAndOwnershipAndRollbackMissingOrFailedWrites() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            repo.saveRestaurant(restaurant(1, "Edited"));
+            repo.saveMenuItem(1, new MenuItem(1, "Edited dish", 20, false));
+            assertTrue(db.sql.contains(
+                    "UPDATE restaurants SET name = ?, is_open = ?, category = ?, latitude = ?, longitude = ? WHERE restaurant_id = ?"));
+            assertTrue(db.sql.contains(
+                    "UPDATE menu_items SET name = ?, price = ?, is_available = ? WHERE item_id = ? AND restaurant_id = ?"));
+            verify(db.update).setInt(4, 1);
+            verify(db.update).setInt(5, 1);
+            Restaurant edited = repo.findById(1).copy();
+
+            when(db.update.executeUpdate()).thenReturn(0);
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.saveMenuItem(2, item(1, "Move")));
+            assertThrows(IllegalArgumentException.class,
+                    () -> repo.saveRestaurant(restaurant(55, "Missing")));
+            assertNull(repo.findById(55));
+            assertRestaurantEquals(edited, repo.findById(1));
+
+            when(db.update.executeUpdate()).thenThrow(new SQLException("write failed"));
+            assertThrows(IllegalStateException.class,
+                    () -> repo.saveRestaurant(restaurant(1, "Failed")));
+            assertThrows(IllegalStateException.class,
+                    () -> repo.saveMenuItem(1, item(1, "Failed")));
+            assertRestaurantEquals(edited, repo.findById(1));
+            verify(db.conn, times(4)).rollback();
+            verify(db.insert, never()).executeUpdate();
+        }
+    }
+
+    @Test
+    void jdbcInvalidOrExhaustedSequencesFailBeforeInsertion() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        try (Jdbc db = new Jdbc()) {
+            for (long value : new long[]{0, -1, 2147483648L}) {
+                when(db.values.getLong(1)).thenReturn(value);
+                assertThrows(IllegalStateException.class,
+                        () -> repo.createRestaurant(restaurant(0, "Overflow")));
+                assertThrows(IllegalStateException.class,
+                        () -> repo.createMenuItem(1, item(0, "Overflow")));
+            }
+            when(db.sequence.executeQuery()).thenThrow(
+                    new SQLException("sequence exhausted", "2200H"));
+            assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(0, "Exhausted")));
+            verify(db.insert, never()).executeUpdate();
+            verify(db.conn, times(7)).rollback();
+            verify(db.conn, never()).commit();
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void jdbcConnectionOrLockFailureCannotChangeCache() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        DatabaseConnection.setConnectionSupplier(() -> {
+            throw new SQLException("connection failed");
+        });
+        assertThrows(IllegalStateException.class,
+                () -> repo.createRestaurant(restaurant(0, "Failed")));
+        assertThrows(IllegalStateException.class,
+                () -> repo.saveMenuItem(1, item(1, "Failed")));
+        assertRestaurantEquals(before, repo.findById(1));
+
+        try (Jdbc db = new Jdbc()) {
+            when(db.lock.executeQuery()).thenThrow(new SQLException("lock failed"));
+            assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(0, "Failed")));
+            verify(db.conn).rollback();
+            verify(db.sequence, never()).executeQuery();
+            verify(db.insert, never()).executeUpdate();
+            assertRestaurantEquals(before, repo.findById(1));
+        }
+    }
+
+    @Test
+    void jdbcMissingMigrationAndExhaustionHaveExplicitFailures() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        try (Jdbc db = new Jdbc()) {
+            when(db.values.wasNull()).thenReturn(true);
+            var missing = assertThrows(IllegalStateException.class,
+                    () -> repo.createRestaurant(restaurant(0, "Failed")));
+            assertEquals("Catalogue sequence migration is required.", missing.getCause().getMessage());
+
+            when(db.sequence.executeQuery()).thenThrow(new SQLException("exhausted", "2200H"));
+            var exhausted = assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(0, "Failed")));
+            assertEquals("Catalogue ID space exhausted.", exhausted.getMessage());
+
+            verify(db.insert, never()).executeUpdate();
+            verify(db.conn, times(2)).rollback();
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void managerWritesDoNotReportPostCommitReloadFailuresAsSaveFailures() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        var service = new ManagerServices(
+                repo, OrderRepository.createIsolated(),
+                DriverRepository.createIsolated(), UserRepository.createIsolated());
+        var manager = new User("manager", "pass", Role.Manger);
+
+        try (Jdbc db = new Jdbc()) {
+            Restaurant saved = service.createRestaurant(manager, restaurant(0, "Created"));
+            service.createMenuItem(manager, saved.getId(), item(0, "Created dish"));
+            saved.setName("Edited");
+            service.saveRestaurant(manager, saved);
+            service.saveMenuItem(manager, saved.getId(), item(50, "Edited dish"));
+            service.toggleRestaurantOpen(manager, repo.findById(saved.getId()));
+
+            var snapshot = repo.snapshotRestaurants();
+            Restaurant result = snapshot.stream()
+                    .filter(r -> r.getId() == saved.getId()).findFirst().orElseThrow();
+            assertEquals("Edited", result.getName());
+            assertFalse(result.isOpen());
+            assertEquals("Edited dish", result.getMenu().get(0).getName());
+
+            result.setName("Detached");
+            result.getMenu().clear();
+            assertEquals("Edited", repo.findById(saved.getId()).getName());
+            assertEquals(1, repo.findById(saved.getId()).getMenu().size());
+            verify(db.conn, times(5)).commit();
+            assertTrue(db.sql.stream().noneMatch(sql -> sql.contains("LEFT JOIN")));
         }
     }
 }

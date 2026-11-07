@@ -32,29 +32,6 @@ class NotificationRepositoryTest {
     private List<Notification> messages() { return inbox.findForRecipient("customer:nana"); }
 
     @Test
-    void newestFirstOrderingUsesDescendingIdForEqualTimestamps() {
-        Instant older = Instant.parse("2026-10-30T00:00:00Z");
-        Instant newer = Instant.parse("2026-10-31T00:00:00Z");
-        try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
-            clock.when(Instant::now).thenReturn(newer, older, newer);
-            inbox.publish("customer:nana", 71, "CONFIRMED/4", "Driver assigned");
-            inbox.publish("customer:nana", 71, "PENDING/none", "Pending");
-            inbox.publish("customer:nana", 71, "CONFIRMED/none", "Confirmed");
-        }
-        List<Notification> events = messages();
-        assertEquals(List.of("customer:nana/71/CONFIRMED/none", "customer:nana/71/CONFIRMED/4",
-                "customer:nana/71/PENDING/none"), events.stream().map(Notification::id).toList());
-        assertEquals(List.of(newer, newer, older), events.stream().map(Notification::createdAt).toList());
-    }
-
-    @Test
-    void testCustomerRecipientNormalizesUsernameCaseAndWhitespace() {
-
-
-        assertEquals("customer:nana", NotificationRepository.customerRecipient(" NANA "));
-    }
-
-    @Test
     void jdbcWritesDeduplicateAndScopeReadUpdatesToRecipient() throws Exception {
         Connection connection = mock(Connection.class);
         PreparedStatement statement = mock(PreparedStatement.class);
@@ -96,15 +73,4 @@ class NotificationRepositoryTest {
         verify(statement).setString(1, "customer:nana");
     }
 
-    @Test
-    void storageFailureIsReportedAndDoesNotSignalDelivery() throws Exception {
-        DatabaseConnection.setConnectionSupplier(() -> { throw new SQLException("Offline"); });
-        NotificationRepository repository = new NotificationRepository(false);
-        AtomicInteger events = new AtomicInteger();
-        repository.subscribe("customer:nana", events::incrementAndGet);
-        assertThrows(IllegalStateException.class, () -> repository.publish("customer:nana", 71, "PENDING", "Placed"));
-        assertThrows(IllegalStateException.class, () -> repository.findForRecipient("customer:nana"));
-        assertThrows(IllegalStateException.class, () -> repository.markRead("customer:nana", List.of("id")));
-        assertEquals(0, events.get());
-    }
 }

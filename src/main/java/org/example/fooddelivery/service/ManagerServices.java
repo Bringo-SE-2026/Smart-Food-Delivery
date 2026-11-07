@@ -37,10 +37,11 @@ public final class ManagerServices {
         this.driverRepository = Objects.requireNonNull(driverRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
 
-        this.restaurantRepository.syncFromDatabase();
-        this.driverRepository.syncFromDatabase();
-        this.orderRepository.syncFromDatabase();
-
+        if (!"JavaFX Application Thread".equals(Thread.currentThread().getName())) {
+            this.restaurantRepository.syncFromDatabase();
+            this.driverRepository.syncFromDatabase();
+            this.orderRepository.syncFromDatabase();
+        }
         this.restaurantService = new RestaurantService(restaurantRepository);
         this.orderService = new OrderService(orderRepository, driverRepository);
         this.deliveryService = new DeliveryService(driverRepository, new NearestDriverStrategy());
@@ -107,35 +108,33 @@ public final class ManagerServices {
     }
 
     public Order advanceOrderStatus(User manager, int orderId, OrderStatus nextStatus) {
-        synchronized (DriverRepository.class) { return advanceOrderStatusLocked(manager, orderId, nextStatus); }
-    }
-
-    private Order advanceOrderStatusLocked(User manager, int orderId, OrderStatus nextStatus) {
         requireManager(manager);
-        orderRepository.syncFromDatabase();
-        Order current = orderRepository.findById(orderId);
-        if (current == null) {
-            throw new NoSuchElementException("Order not found with ID: " + orderId);
+        synchronized (DriverRepository.class) {
+            orderRepository.syncFromDatabase();
+            if (nextStatus == OrderStatus.DELIVERED || nextStatus == OrderStatus.CANCELLED) {
+                driverRepository.syncFromDatabase();
+            }
+            Order current = orderRepository.findById(orderId);
+            if (current == null) {
+                throw new NoSuchElementException("Order not found with ID: " + orderId);
+            }
+            if (nextStatus == OrderStatus.OUT_FOR_DELIVERY && current.getDriver() == null) {
+                throw new IllegalStateException("Assign a driver before dispatching the order.");
+            }
+            if (nextStatus == OrderStatus.DELIVERED && !current.isPaid()) {
+                throw new IllegalStateException("Record cash payment before marking the order as Delivered.");
+            }
+            return orderService.updateOrderStatus(orderId, nextStatus);
         }
-        if (nextStatus == OrderStatus.OUT_FOR_DELIVERY && current.getDriver() == null) {
-            throw new IllegalStateException("Assign a driver before dispatching the order.");
-        }
-        if (nextStatus == OrderStatus.DELIVERED && !current.isPaid()) {
-            throw new IllegalStateException("Record cash payment before marking the order as Delivered.");
-        }
-        Order updated = orderService.updateOrderStatus(orderId, nextStatus);
-        return updated;
     }
 
     public Order cancelOrder(User manager, int orderId) {
-        synchronized (DriverRepository.class) { return cancelOrderLocked(manager, orderId); }
-    }
-
-    private Order cancelOrderLocked(User manager, int orderId) {
         requireManager(manager);
-        orderRepository.syncFromDatabase();
-        Order cancelled = orderService.cancelOrder(orderId);
-        return cancelled;
+        synchronized (DriverRepository.class) {
+            orderRepository.syncFromDatabase();
+            driverRepository.syncFromDatabase();
+            return orderService.cancelOrder(orderId);
+        }
     }
 
     public Order applyDynamicPricing(

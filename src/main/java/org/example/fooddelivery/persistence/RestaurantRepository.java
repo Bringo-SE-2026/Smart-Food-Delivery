@@ -7,25 +7,25 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.sql.Types;
 
 public class RestaurantRepository {
+
     private static final Logger LOGGER = Logger.getLogger(RestaurantRepository.class.getName());
-    private static final List<Restaurant> sharedRestaurants = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final List<Restaurant> SHARED_RESTAURANTS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Restaurant> restaurants;
     private final boolean shared;
 
     public RestaurantRepository() { this(true); }
 
+
     public RestaurantRepository(boolean useShared) {
         shared = useShared;
-        restaurants = useShared ? sharedRestaurants : new java.util.concurrent.CopyOnWriteArrayList<>();
+        restaurants = useShared ? SHARED_RESTAURANTS : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (shouldUseDatabase() || !restaurants.isEmpty()) return;
         synchronized (restaurants) {
             if (shouldUseDatabase() || !restaurants.isEmpty()) return;
@@ -34,13 +34,38 @@ public class RestaurantRepository {
             r1.addMenuItem(new MenuItem(1, "Burger", 20.0, true));
             r1.addMenuItem(new MenuItem(2, "Fries", 10.0, false));
 
-            Restaurant r2 = new Restaurant(2, "Pizza Time", false, 32.2225, 35.2560);
+            Restaurant r2 = new Restaurant(2, "Pizza Time", false, 32.2250, 35.2420);
             r2.setCategory("Pizza");
             r2.addMenuItem(new MenuItem(3, "Margarita", 30.0, true));
 
             restaurants.add(r1);
             restaurants.add(r2);
         }
+    }
+
+    public static synchronized void clearOnClose() {
+        synchronized (SHARED_RESTAURANTS) { SHARED_RESTAURANTS.clear(); }
+    }
+
+    public static RestaurantRepository createIsolated() {return new RestaurantRepository(false);}
+
+    public static synchronized void resetSharedStorage() {
+        synchronized (SHARED_RESTAURANTS) {
+            SHARED_RESTAURANTS.clear();
+            seedDefaultRestaurants(SHARED_RESTAURANTS);
+        }
+    }
+
+    private static void seedDefaultRestaurants(List<Restaurant> target) {
+        Restaurant r1 = new Restaurant(1, "Burger King", true, "Fast Food", 32.2211, 35.2544);
+        r1.addMenuItem(new MenuItem(1, "Burger", 20.0, true));
+        r1.addMenuItem(new MenuItem(2, "Fries", 10.0, false));
+
+        Restaurant r2 = new Restaurant(2, "Pizza Time", false, "Pizza", 32.2250, 35.2420);
+        r2.addMenuItem(new MenuItem(3, "Margarita", 30.0, true));
+
+        target.add(r1);
+        target.add(r2);
     }
 
     private boolean shouldUseDatabase() {
@@ -56,52 +81,70 @@ public class RestaurantRepository {
     }
 
     public void syncFromDatabase() {
-        if (!shouldUseDatabase()) return;
-        String sql = "SELECT r.restaurant_id, r.name AS r_name, r.is_open, r.category, r.latitude, r.longitude, " +
+        if (!shouldUseDatabase()) {
+            return;
+        }
+
+        String sql = "SELECT r.restaurant_id, r.name AS r_name, r.is_open, r.category, r.*, " +
                 "m.item_id, m.name AS m_name, m.price, m.is_available " +
                 "FROM restaurants r " +
                 "LEFT JOIN menu_items m ON r.restaurant_id = m.restaurant_id " +
                 "ORDER BY r.restaurant_id, m.item_id";
 
-        Map<Integer, Restaurant> loadedMap = new LinkedHashMap<>();
+        synchronized (restaurants) {
+            Map<Integer, Restaurant> loadedMap = new LinkedHashMap<>();
 
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement stmt = conn.prepareStatement(sql);
+                 ResultSet rs = stmt.executeQuery()) {
 
-            while (rs.next()) {
-                int rId = rs.getInt("restaurant_id");
-                Restaurant restaurant = loadedMap.get(rId);
-                if (restaurant == null) {
-                    restaurant = new Restaurant(
-                            rId,
-                            rs.getString("r_name"),
-                            rs.getBoolean("is_open"),
-                            rs.getObject("latitude", Double.class),
-                            rs.getObject("longitude", Double.class)
-                    );
-                    String category = rs.getString("category");
-                    restaurant.setCategory(category != null ? category : "Uncategorized");
-                    loadedMap.put(rId, restaurant);
+                while (rs.next()) {
+                    int rId = rs.getInt("restaurant_id");
+                    Restaurant restaurant = loadedMap.get(rId);
+                    if (restaurant == null) {
+                        restaurant = new Restaurant(
+                                rId,
+                                rs.getString("r_name"),
+                                rs.getBoolean("is_open")
+                        );
+                        String category = rs.getString("category");
+                        restaurant.setCategory(category != null ? category : "Uncategorized");
+
+                        try {
+                            double lat = rs.getDouble("latitude");
+                            if (!rs.wasNull() && Double.isFinite(lat) && lat >= -90.0 && lat <= 90.0) {
+                                restaurant.setLatitude(lat);
+                            }
+                        } catch (SQLException ignored) {
+                        }
+                        try {
+                            double lon = rs.getDouble("longitude");
+                            if (!rs.wasNull() && Double.isFinite(lon) && lon >= -180.0 && lon <= 180.0) {
+                                restaurant.setLongitude(lon);
+                            }
+                        } catch (SQLException ignored) {
+                        }
+                        loadedMap.put(rId, restaurant);
+                    }
+
+                    int itemId = rs.getInt("item_id");
+                    if (!rs.wasNull() && itemId > 0) {
+                        MenuItem item = new MenuItem(
+                                itemId,
+                                rs.getString("m_name"),
+                                rs.getDouble("price"),
+                                rs.getBoolean("is_available")
+                        );
+                        restaurant.addMenuItem(item);
+                    }
                 }
 
-                int itemId = rs.getInt("item_id");
-                if (!rs.wasNull()) {
-                    MenuItem item = new MenuItem(
-                            itemId,
-                            rs.getString("m_name"),
-                            rs.getDouble("price"),
-                            rs.getBoolean("is_available")
-                    );
-                    restaurant.addMenuItem(item);
-                }
+                restaurants.clear();
+                restaurants.addAll(loadedMap.values());
+
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to sync restaurants from database: " + e.getMessage(), e);
             }
-
-            restaurants.clear();
-            restaurants.addAll(loadedMap.values());
-
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not load restaurants.", e);
         }
     }
 

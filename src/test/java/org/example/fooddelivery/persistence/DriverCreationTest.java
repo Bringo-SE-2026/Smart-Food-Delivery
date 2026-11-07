@@ -2,6 +2,7 @@ package org.example.fooddelivery.persistence;
 
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.service.ManagerServices;
+import org.example.fooddelivery.service.strategy.NearestDriverStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
 
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -22,13 +24,13 @@ class DriverCreationTest {
     @BeforeEach
     void setup() {
         DatabaseConnection.resetConnectionState();
-        DriverRepository.resetSharedStorage();
+        DatabaseConnection.clearTemporaryStorage();
     }
 
     @AfterEach
     void cleanup() {
         DatabaseConnection.resetConnectionState();
-        DriverRepository.resetSharedStorage();
+        DatabaseConnection.clearTemporaryStorage();
     }
 
     private static DriverDraft draft(String type, String name) {
@@ -195,7 +197,7 @@ class DriverCreationTest {
     }
 
     @Test
-    void testDriverCreationRequiresManagerAuthorization() {
+    void testDriverCreationAndEditRequireManagerAuthorization() {
         var drivers = new DriverRepository(false);
         var service = service(drivers, new OrderRepository(false));
 
@@ -217,41 +219,44 @@ class DriverCreationTest {
 
     private static final class Jdbc implements AutoCloseable {
         final Connection conn = mock(Connection.class);
-        final PreparedStatement sequence = mock(PreparedStatement.class);
-        final PreparedStatement exists = mock(PreparedStatement.class);
-        final PreparedStatement insert = mock(PreparedStatement.class);
-        final PreparedStatement update = mock(PreparedStatement.class);
-        final PreparedStatement lockCreation = mock(PreparedStatement.class);
-        final ResultSet value = mock(ResultSet.class);
-        final ResultSet occupied = mock(ResultSet.class);
-        final ResultSet reserved = mock(ResultSet.class);
+        final PreparedStatement sequence = mock(PreparedStatement.class), exists = mock(PreparedStatement.class),
+                insert = mock(PreparedStatement.class), update = mock(PreparedStatement.class),
+                lockCreation = mock(PreparedStatement.class), lockDriver = mock(PreparedStatement.class),
+                active = mock(PreparedStatement.class);
+        final ResultSet value = mock(ResultSet.class), occupied = mock(ResultSet.class),
+                locked = mock(ResultSet.class), reserved = mock(ResultSet.class),
+                activeRows = mock(ResultSet.class);
         final List<String> sql = new ArrayList<>();
 
         Jdbc() throws SQLException {
+            when(conn.getAutoCommit()).thenReturn(true);
             when(conn.prepareStatement(anyString())).thenAnswer(call -> {
                 String query = call.getArgument(0);
                 sql.add(query);
                 if (query.contains("pg_advisory")) return lockCreation;
                 if (query.contains("nextval")) return sequence;
                 if (query.startsWith("SELECT 1 FROM drivers")) return exists;
+                if (query.contains("FOR UPDATE")) return lockDriver;
+                if (query.startsWith("SELECT 1 FROM orders")) return active;
                 if (query.startsWith("UPDATE drivers")) return update;
-                if (query.startsWith("INSERT INTO drivers") && !query.contains("ON CONFLICT")) {
-                    return insert;
-                }
+                if (query.startsWith("INSERT INTO drivers") && !query.contains("ON CONFLICT")) return insert;
                 throw new AssertionError("Unexpected SQL: " + query);
             });
-
             when(lockCreation.executeQuery()).thenReturn(reserved);
             when(sequence.executeQuery()).thenReturn(value);
             when(value.next()).thenReturn(true);
             when(value.getLong(1)).thenReturn(50L);
             when(exists.executeQuery()).thenReturn(occupied);
             when(occupied.next()).thenReturn(false);
+            when(lockDriver.executeQuery()).thenReturn(locked);
+            when(locked.next()).thenReturn(true);
+            when(active.executeQuery()).thenReturn(activeRows);
+            when(activeRows.next()).thenReturn(false);
             when(insert.executeUpdate()).thenReturn(1);
+            when(update.executeUpdate()).thenReturn(1);
             DatabaseConnection.setConnectionSupplier(() -> conn);
         }
 
-        @Override
         public void close() {
             DatabaseConnection.resetConnectionState();
         }
@@ -407,5 +412,148 @@ class DriverCreationTest {
                     ((ElectricVehicleDriver) actual).getBatteryPercentage());
             assertEquals(e.getMaxRangeKm(), ((ElectricVehicleDriver) actual).getMaxRangeKm());
         }
+    }
+
+    @Test void concurrentSharedCreationAllocatesAndInsertsWithoutCollisions() throws Exception {
+        var a = new DriverRepository();
+        var b = new DriverRepository();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Driver>> futures = new ArrayList<>();
+            for (int i = 0; i < 80; i++) {
+                final int n = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return (n % 2 == 0 ? a : b).createDriver(draft("CAR", "New " + n));
+                }));
+            }
+            start.countDown();
+            Set<Integer> ids = new HashSet<>();
+            for (Future<Driver> future : futures) {
+                Driver saved = future.get(10, TimeUnit.SECONDS);
+                assertTrue(saved.getDriverID() > 4);
+                assertTrue(ids.add(saved.getDriverID()));
+                assertDriver(saved, b.findById(saved.getDriverID()));
+            }
+            assertEquals(84, a.getAllDrivers().size());
+            assertEquals(80, ids.size());
+            assertEquals("Adam", a.findById(1).getDriverName());
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void testManualDriverEditUpdatesExistingIdentity() {
+        var drivers = DriverRepository.createIsolated();
+        var service = service(drivers, OrderRepository.createIsolated());
+        Driver edited = new BicycleDriver(1, "Edited", 0, 0, 15);
+        edited.setAvailable(false);
+
+        assertSame(edited, service.saveDriver(manager, edited));
+        assertDriver(edited, drivers.findById(1));
+    }
+
+    @Test
+    void testManualDriverEditCannotCreateMissingIdentity() {
+        var drivers = DriverRepository.createIsolated();
+        var service = service(drivers, OrderRepository.createIsolated());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.saveDriver(manager, new Driver(90, "Missing", 0, 0)));
+        assertNull(drivers.findById(90));
+        assertEquals(4, drivers.getAllDrivers().size());
+    }
+
+    @Test
+    void newlyCreatedDriverAssignmentGuardAndAutomaticCancellationReleaseStillWork() {
+        var drivers = DriverRepository.createIsolated();
+        var orders = OrderRepository.createIsolated();
+        var service = service(drivers, orders);
+        Driver saved = service.createDriver(manager, draft("BICYCLE", "New nearest"));
+        Order assigned = service.assignDriver(manager, 1, new NearestDriverStrategy());
+
+        assertEquals(saved.getDriverID(), assigned.getDriver().getDriverID());
+        assertFalse(drivers.findById(saved.getDriverID()).isAvailable());
+
+        Driver available = DriverRepository.copyDriver(drivers.findById(saved.getDriverID()));
+        available.setAvailable(true);
+        assertThrows(IllegalStateException.class, () -> service.saveDriver(manager, available));
+
+        service.cancelOrder(manager, 1);
+        assertEquals(OrderStatus.CANCELLED, assigned.getOrderStatus());
+        assertTrue(drivers.findById(saved.getDriverID()).isAvailable());
+        assertDoesNotThrow(() -> service.saveDriver(manager, available));
+    }
+
+    @Test
+    void mockedJdbcManualUpdateLocksThenChecksOrdersAndNeverInserts() throws Exception {
+        var drivers = DriverRepository.createIsolated();
+        var orders = OrderRepository.createIsolated();
+        var service = service(drivers, orders);
+
+        try (Jdbc db = new Jdbc()) {
+            Driver edited = new ElectricVehicleDriver(1, "Edited", 2, 3, 85, 120);
+            service.saveDriver(manager, edited);
+
+            var order = inOrder(db.conn, db.lockDriver, db.active, db.update);
+            order.verify(db.conn).setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            order.verify(db.conn).setAutoCommit(false);
+            order.verify(db.lockDriver).executeQuery();
+            order.verify(db.active).executeQuery();
+            order.verify(db.update).executeUpdate();
+            order.verify(db.conn).commit();
+
+            verify(db.update).setInt(10, 1);
+            verify(db.update).setString(1, "Edited");
+            verify(db.update).setString(5, "EV");
+            verify(db.update).setDouble(8, 85);
+            verify(db.update).setDouble(9, 120);
+            assertTrue(db.sql.stream().noneMatch(q -> q.startsWith("INSERT") || q.contains("nextval")));
+            assertSame(edited, drivers.findById(1));
+        }
+    }
+
+    @Test
+    void mockedJdbcMissingRowOrActiveAssignmentRejectsManualEditWithoutCacheMutation() throws Exception {
+        var drivers = DriverRepository.createIsolated();
+        var service = service(drivers, OrderRepository.createIsolated());
+        Driver before = DriverRepository.copyDriver(drivers.findById(1));
+
+        try (Jdbc db = new Jdbc()) {
+            when(db.locked.next()).thenReturn(false);
+            assertThrows(IllegalArgumentException.class,
+                    () -> service.saveDriver(manager, new Driver(99, "Missing", 0, 0)));
+            assertNull(drivers.findById(99));
+
+            when(db.locked.next()).thenReturn(true);
+            when(db.activeRows.next()).thenReturn(true);
+            assertThrows(IllegalStateException.class,
+                    () -> service.saveDriver(manager, new Driver(1, "Busy overwrite", 0, 0)));
+
+            assertDriver(before, drivers.findById(1));
+            verify(db.update, never()).executeUpdate();
+            verify(db.insert, never()).executeUpdate();
+            verify(db.conn, times(2)).rollback();
+            verify(db.conn, never()).commit();
+        }
+    }
+
+    @Test
+    void memoryCreationAndManualEditsUseTheAssignmentMonitor() {
+        var monitored = new DriverRepository(false) {
+            @Override
+            void cacheDriverInMemory(Driver driver) {
+                assertTrue(Thread.holdsLock(DriverRepository.class));
+                super.cacheDriverInMemory(driver);
+            }
+        };
+
+        Driver created = monitored.createDriver(draft("CAR", "Created"));
+        monitored.saveDriverManually(
+                DriverRepository.copyDriver(created), OrderRepository.createIsolated());
     }
 }

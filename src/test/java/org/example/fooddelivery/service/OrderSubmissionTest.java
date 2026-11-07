@@ -10,7 +10,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrderSubmissionTest {
     private User customer() { return new User("test-customer", "test-password", Role.Customer); }
-    private Restaurant restaurant() { return new Restaurant(1, "Burger King", true); }
+    private Restaurant restaurant() {
+        Restaurant r = new Restaurant(1, "Burger King", true);
+        r.addMenuItem(new MenuItem(1, "Burger", 20, true));
+        return r;
+    }
     private List<OrderItem> items() { return List.of(new OrderItem(new MenuItem(1, "Burger", 20, true), 2)); }
 
     @Test

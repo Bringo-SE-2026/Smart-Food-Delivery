@@ -239,4 +239,119 @@ class NotificationTest {
         assertEquals("customer:nana", NotificationRepository.customerRecipient(" NANA "));
     }
 
+    @Test
+    void checkoutAndManagerLifecyclePublishToSameInbox() {
+        RestaurantRepository restaurants = new RestaurantRepository(false);
+        OrderRepository orders = new OrderRepository(false);
+        UserRepository users = new UserRepository(false);
+        DriverRepository drivers = new DriverRepository(false);
+        CustomerServices customers = new CustomerServices(restaurants, orders, users, drivers);
+        ManagerServices managers = new ManagerServices(restaurants, orders, drivers, users);
+        User manager = new User("manager", "pass", Role.Manger);
+        customer.setAddress("Nablus");
+        Restaurant restaurant = restaurants.findById(1);
+        ShoppingCart.Snapshot cart = new ShoppingCart.Snapshot(restaurant,
+                List.of(new OrderItem(restaurant.getMenu().get(0), 1)), "notification-checkout");
+        Order saved = customers.checkout(customer, cart, "Nablus");
+        customers.checkout(customer, cart, "Nablus");
+        assertEquals(1, customers.notifications(customer).size());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.CONFIRMED);
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.PREPARING);
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.READY);
+        managers.assignDriver(manager, saved.getOrderID(), new NearestDriverStrategy());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.OUT_FOR_DELIVERY);
+        managers.recordCashPayment(manager, saved.getOrderID(), saved.getFinalPrice());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.DELIVERED);
+        assertEquals(7, customers.notifications(customer).size());
+        String deliveredId = "customer:nana/" + saved.getOrderID() + "/DELIVERED/"
+                + saved.getDriver().getDriverID();
+        Notification delivered = customers.notifications(customer).stream()
+                .filter(event -> event.id().equals(deliveredId)).findFirst().orElseThrow();
+        assertEquals("Order #" + saved.getOrderID() + " is now DELIVERED. Driver: "
+                + saved.getDriver().getDriverName() + ".", delivered.message());
+    }
+
+    @Test
+    void jdbcWritesDeduplicateAndScopeReadUpdatesToRecipient() throws Exception {
+        Connection connection = mock(Connection.class);
+        Statement ddl = mock(Statement.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+
+        when(connection.createStatement()).thenReturn(ddl);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeUpdate()).thenReturn(1, 0);
+
+        DatabaseConnection.setConnectionSupplier(() -> connection);
+        NotificationRepository repository = new NotificationRepository(false);
+        AtomicInteger changed = new AtomicInteger();
+
+        repository.subscribe("customer:nana", changed::incrementAndGet);
+        repository.publish("customer:nana", 71, "PENDING", "Placed");
+        repository.publish("customer:nana", 71, "PENDING", "Placed");
+
+        assertEquals(1, changed.get());
+        verify(connection, times(2)).prepareStatement(
+                contains("ON CONFLICT (notification_id) DO NOTHING"));
+
+        repository.markRead("customer:nana", List.of("id"));
+
+        verify(connection).prepareStatement(
+                contains("WHERE recipient = ? AND notification_id = ?"));
+        verify(statement).setString(1, "customer:nana");
+        verify(statement).setString(2, "id");
+        verify(statement).executeBatch();
+    }
+
+    @Test
+    void jdbcLoadsExistingInboxWithReadState() throws Exception {
+        Connection connection = mock(Connection.class);
+        when(connection.createStatement()).thenReturn(mock(Statement.class));
+
+        PreparedStatement statement = mock(PreparedStatement.class);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+
+        ResultSet rows = mock(ResultSet.class);
+        when(statement.executeQuery()).thenReturn(rows);
+        when(rows.next()).thenReturn(true, false);
+        when(rows.getString(1)).thenReturn("id");
+        when(rows.getString(2)).thenReturn("customer:nana");
+        when(rows.getInt(3)).thenReturn(71);
+        when(rows.getString(4)).thenReturn("Delivered");
+        when(rows.getTimestamp(5)).thenReturn(
+                Timestamp.from(Instant.parse("2026-10-31T08:00:00Z")));
+        when(rows.getBoolean(6)).thenReturn(true);
+
+        DatabaseConnection.setConnectionSupplier(() -> connection);
+
+        List<Notification> messages = new NotificationRepository(false)
+                .findForRecipient("customer:nana");
+
+        assertEquals(1, messages.size());
+        assertTrue(messages.get(0).read());
+        verify(statement).setString(1, "customer:nana");
+    }
+
+    @Test
+    void storageFailureIsReportedAndDoesNotSignalDelivery() throws Exception {
+        DatabaseConnection.setConnectionSupplier(() -> {
+            throw new SQLException("Offline");
+        });
+
+        NotificationRepository repository = new NotificationRepository(false);
+        AtomicInteger events = new AtomicInteger();
+        repository.subscribe("customer:nana", events::incrementAndGet);
+
+        assertThrows(IllegalStateException.class,
+                () -> repository.publish(
+                        "customer:nana", 71, "PENDING", "Placed"));
+
+        assertThrows(IllegalStateException.class,
+                () -> repository.findForRecipient("customer:nana"));
+
+        assertThrows(IllegalStateException.class,
+                () -> repository.markRead("customer:nana", List.of("id")));
+
+        assertEquals(0, events.get());
+    }
+
 }

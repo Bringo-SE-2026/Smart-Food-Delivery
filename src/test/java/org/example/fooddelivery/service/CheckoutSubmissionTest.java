@@ -265,4 +265,44 @@ class CheckoutSubmissionTest {
             assertEquals(1,succeeded); assertEquals(1,rejected); assertCreated(1);
         } finally { pool.shutdownNow(); }
     }
+
+    @Test
+    void cartRetainsIdentityForRetryAndResetsForNewOrder() {
+        ShoppingCart cart = new ShoppingCart();
+        Restaurant restaurant = restaurants.findById(1);
+        cart.add(restaurant, restaurant.getMenu().get(0), 1);
+        ShoppingCart.Snapshot first = cart.checkoutSnapshot("Nablus", "Standard", null);
+        assertSame(first, cart.checkoutSnapshot(" Nablus ", "standard", null));
+        cart.invalidateCheckoutSubmission();
+        assertNotEquals(first.submissionId(), cart.checkoutSnapshot("Nablus").submissionId());
+        assertNotEquals(cart.snapshot().submissionId(), cart.snapshot().submissionId());
+    }
+
+    @Test
+    void cartRotatesIdentityForEachEditablePayloadField() {
+        ShoppingCart cart = new ShoppingCart();
+        Restaurant restaurant = restaurants.findById(1);
+        int itemId = restaurant.getMenu().get(0).getId();
+        cart.add(restaurant, restaurant.getMenu().get(0), 1);
+        String previous = cart.checkoutSnapshot("Nablus").submissionId();
+        cart.setQuantity(itemId, 2);
+        String next = cart.checkoutSnapshot("Nablus").submissionId();
+        assertNotEquals(previous, next);
+        previous = next;
+        next = cart.checkoutSnapshot("Rafidia").submissionId();
+        assertNotEquals(previous, next);
+        previous = next;
+        next = cart.checkoutSnapshot("Rafidia", "Express", null).submissionId();
+        assertNotEquals(previous, next);
+        previous = next;
+        LocalDateTime time = LocalDateTime.now().plusDays(2);
+        next = cart.checkoutSnapshot("Rafidia", "Scheduled", time).submissionId();
+        assertNotEquals(previous, next);
+        previous = next;
+        next = cart.checkoutSnapshot("Rafidia", "Scheduled", time.plusHours(1)).submissionId();
+        assertNotEquals(previous, next);
+        cart.clear();
+        assertNull(cart.currentSubmissionId());
+        assertThrows(IllegalStateException.class, () -> cart.checkoutSnapshot("Nablus"));
+    }
 }

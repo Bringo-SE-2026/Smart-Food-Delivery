@@ -71,6 +71,15 @@ public class OrderRepository implements OrderStorage {
             orderList.add(order);
         }
     }
+
+    public static synchronized void clearOnClose() {
+        synchronized (sharedOrders) {
+            sharedOrders.clear();
+            sharedNextId = 1;
+            NotificationOutbox.shared().clearMemory();
+        }
+    }
+
     public NotificationRepository notifications() { return notifications; }
 
     public void addNotificationObserver(DurableOrderObserver observer) {
@@ -141,7 +150,7 @@ public class OrderRepository implements OrderStorage {
             return customerOrders;
         }
 
-        if (!DatabaseConnection.isConfigured()) {
+        if (!shouldUseDatabase()) {
             for (Order o : orderList) {
                 if (o.getCustomer() != null && username.equalsIgnoreCase(o.getCustomer().getUsername()))
                     customerOrders.add(o);
@@ -479,7 +488,7 @@ public class OrderRepository implements OrderStorage {
     }
 
     public void syncFromDatabase() {
-        if (!DatabaseConnection.isConfigured()) return;
+        if (!shouldUseDatabase()) return;
         String sql = "SELECT o.order_id, o.customer_username, o.restaurant_id, o.driver_id, o.order_type, " +
                 "o.total_price, o.final_price, o.delivery_distance, o.delivery_address, " +
                 "o.order_status, o.is_paid, o.scheduled_delivery_time, o.created_at, " +

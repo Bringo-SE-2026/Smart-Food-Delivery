@@ -149,7 +149,6 @@ public class MenuController {
 
     @FXML
     public void initialize() {
-        restaurantRepository.syncFromDatabase();
         cartListView.setItems(cartDisplayList);
         orderService.addObserver(new CustomerNotifier());
         orderService.addObserver(new RestaurantNotifier());

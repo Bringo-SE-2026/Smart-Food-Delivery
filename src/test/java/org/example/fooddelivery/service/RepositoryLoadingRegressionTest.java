@@ -8,9 +8,12 @@ import org.example.fooddelivery.persistence.DriverRepository;
 import org.example.fooddelivery.persistence.OrderRepository;
 import org.example.fooddelivery.persistence.RestaurantRepository;
 import org.example.fooddelivery.persistence.UserRepository;
+import org.example.fooddelivery.domain.User;
+import org.example.fooddelivery.domain.Role;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -26,13 +29,14 @@ class RepositoryLoadingRegressionTest {
     @BeforeEach
     void setUp() {
         DatabaseConnection.resetConnectionState();
+        DatabaseConnection.clearTemporaryStorage();
     }
 
     @AfterEach
     void tearDown() {
         DatabaseConnection.resetConnectionState();
+        DatabaseConnection.clearTemporaryStorage();
     }
-
     @Test
     void testDriverLoadingDefaultsInvalidEvBatteryToZero() throws Exception {
         Connection conn = mock(Connection.class);
@@ -142,5 +146,78 @@ class RepositoryLoadingRegressionTest {
                 () -> new DriverRepository().syncFromDatabase());
         assertThrows(IllegalStateException.class,
                 () -> new OrderRepository().syncFromDatabase());
+    }
+
+    @Test
+    void testDefaultUserRepositoriesShareWrites() {
+        UserRepository shared1 = new UserRepository();
+        UserRepository shared2 = new UserRepository();
+        User added = new User("SharedUser", "pass", Role.Customer);
+        shared1.addUser(added);
+
+        assertNotNull(shared2.findByUsername("SharedUser"));
+    }
+
+    @Test
+    void testIsolatedUserRepositoryDoesNotSeeSharedWrites() {
+        UserRepository shared1 = new UserRepository();
+        UserRepository shared2 = new UserRepository();
+        User added = new User("SharedUser", "pass", Role.Customer);
+        shared1.addUser(added);
+        UserRepository isolated = UserRepository.createIsolated();
+
+        assertNull(isolated.findByUsername("SharedUser"));
+    }
+
+    @Test
+    void testTemporaryStorageResetRestoresSeededUsers() {
+        UserRepository shared1 = new UserRepository();
+        UserRepository shared2 = new UserRepository();
+        User added = new User("SharedUser", "pass", Role.Customer);
+        shared1.addUser(added);
+
+        DatabaseConnection.clearTemporaryStorage();
+        assertNull(shared1.findByUsername("SharedUser"));
+        assertNotNull(shared1.findByUsername("Nbogh"));
+    }
+
+    @Test
+    void testIsolatedRepositoriesIgnoreConfiguredUrls() throws Exception {
+        DatabaseConnection.setDatabaseUrlForTesting("jdbc:postgresql://127.0.0.1:1/unreachable_db");
+        RestaurantRepository isolatedRest = RestaurantRepository.createIsolated();
+        DriverRepository isolatedDrivers = DriverRepository.createIsolated();
+        OrderRepository isolatedOrders = OrderRepository.createIsolated();
+        UserRepository isolatedUsers = UserRepository.createIsolated();
+
+        assertDoesNotThrow(isolatedRest::syncFromDatabase);
+        assertDoesNotThrow(isolatedDrivers::syncFromDatabase);
+        assertDoesNotThrow(isolatedOrders::syncFromDatabase);
+        assertNotNull(isolatedUsers.findByUsername("Nbogh"));
+        DatabaseConnection.resetConnectionState();
+    }
+
+    @Test
+    void testAuthoritativeEmptyJdbcResultsClearSeededRepositories() throws Exception {
+        DatabaseConnection.setDatabaseUrlForTesting("jdbc:postgresql://127.0.0.1:1/unreachable_db");
+        RestaurantRepository isolatedRest = RestaurantRepository.createIsolated();
+        DriverRepository isolatedDrivers = DriverRepository.createIsolated();
+        OrderRepository isolatedOrders = OrderRepository.createIsolated();
+        UserRepository isolatedUsers = UserRepository.createIsolated();
+        DatabaseConnection.resetConnectionState();
+        Connection conn = mock(Connection.class);
+        PreparedStatement stmt = mock(PreparedStatement.class);
+        ResultSet emptyRs = mock(ResultSet.class);
+        when(conn.prepareStatement(anyString())).thenReturn(stmt);
+        when(stmt.executeQuery()).thenReturn(emptyRs);
+        when(emptyRs.next()).thenReturn(false);
+
+        DatabaseConnection.setConnectionSupplier(() -> conn);
+
+        isolatedRest.syncFromDatabase();
+        isolatedDrivers.syncFromDatabase();
+        isolatedOrders.syncFromDatabase();
+        assertTrue(isolatedRest.getAllRestaurants().isEmpty(), "Empty DB must clear seeded restaurants");
+        assertTrue(isolatedDrivers.getAllDrivers().isEmpty(), "Empty DB must clear seeded drivers");
+        assertTrue(isolatedOrders.getAllOrders().isEmpty(), "Empty DB must clear seeded orders");
     }
 }

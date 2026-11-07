@@ -56,8 +56,15 @@ public class UserRepository {
     }
 
     private static void seedDefaultUsers(List<User> target) {
-        target.add(new User("Nbogh", "124124.g", Role.Customer));
-        target.add(new User("Raneem", "1234r", Role.Manger));
+        User nbogh = new User("Nbogh", "124124.g", Role.Customer, "Nbogh", "0599000001", 32.2211, 35.2544);
+        nbogh.setAddress("Nablus");
+        User raneem = new User("Raneem", "1234r", Role.Manger, "Raneem", "0599000002", 32.2211, 35.2544);
+        raneem.setAddress("Nablus");
+        User ahmad = new User("Ahmad", "123123", Role.Customer, "Ahmad", "0599000003", 32.2211, 35.2544);
+        ahmad.setAddress("Nablus");
+        target.add(nbogh);
+        target.add(raneem);
+        target.add(ahmad);
     }
 
     public void addUser(User user) {

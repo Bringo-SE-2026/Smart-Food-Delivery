@@ -34,7 +34,6 @@ import java.util.Locale;
 import org.example.fooddelivery.domain.Notification;
 import org.example.fooddelivery.persistence.NotificationRepository;
 import java.util.Collection;
-import java.util.List;
 
 public final class CustomerServices {
     public static final double DELIVERY_DISTANCE_KM = 3.5;
@@ -46,6 +45,7 @@ public final class CustomerServices {
     private final OrderRepository orderRepository;
     private final OrderService orders;
     private final UserRepository users;
+    private final DriverRepository drivers;
     private static final Pattern COORD_PATTERN =
             Pattern.compile("(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)");
 
@@ -149,6 +149,7 @@ public final class CustomerServices {
         this.orderRepository = orders;
         this.orders = new OrderService(orders, drivers);
         this.users = users;
+        this.drivers = drivers;
         this.orders.addObserver(new CustomerNotifier(orders.notifications()));
         this.orders.addObserver(new RestaurantNotifier(orders.notifications()));
         this.orders.addObserver(new DriverNotifier(orders.notifications()));
@@ -282,10 +283,11 @@ public final class CustomerServices {
     }
 
     public RestaurantService restaurants() {
-        restaurantRepository.syncFromDatabase();
+        if (!"JavaFX Application Thread".equals(Thread.currentThread().getName())) {
+            restaurantRepository.syncFromDatabase();
+        }
         return restaurants;
     }
-
     public CustomerServices customerOrders() {
         return this;
     }
@@ -310,22 +312,29 @@ public final class CustomerServices {
     }
 
     public Order cancel(User customer, int id) {
-        synchronized (DriverRepository.class) { return cancelLocked(customer, id); }
-    }
-
-    private Order cancelLocked(User customer, int id) {
         requireCustomer(customer);
-        orderRepository.syncFromDatabase();
-        Order order = orderRepository.findById(id);
-        if (order == null) {
-            throw new IllegalArgumentException("Order with ID " + id + " not found.");
+        synchronized (DriverRepository.class) {
+            orderRepository.syncFromDatabase();
+            if (drivers != null) {
+                drivers.syncFromDatabase();
+            }
+            Order order = orderRepository.findById(id);
+            if (order == null) {
+                throw new IllegalArgumentException("Order with ID " + id + " not found.");
+            }
+            if (order.getCustomer() == null
+                    || !customer.getUsername().equalsIgnoreCase(order.getCustomer().getUsername())) {
+                throw new SecurityException("You can only cancel your own orders.");
+            }
+            Order cancelled = orders.cancelOrder(id);
+            for (Map.Entry<String, SubmissionRecord> entry : completedSubmissions.entrySet()) {
+                SubmissionRecord rec = entry.getValue();
+                if (rec != null && rec.savedOrder() != null && rec.savedOrder().getOrderID() == id) {
+                    completedSubmissions.put(entry.getKey(), rec.withProfileSyncPending(false));
+                }
+            }
+            return cancelled;
         }
-        if (order.getCustomer() == null
-                || !customer.getUsername().equalsIgnoreCase(order.getCustomer().getUsername())) {
-            throw new SecurityException("You can only cancel your own orders.");
-        }
-        Order cancelled = orders.cancelOrder(id);
-        return cancelled;
     }
 
     public UserRepository users() {

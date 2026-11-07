@@ -1,5 +1,6 @@
 package org.example.fooddelivery.service;
 
+import org.example.fooddelivery.service.strategy.NormalPricingStrategy;
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.OrderRepository;
 import org.example.fooddelivery.persistence.OrderStorage;
@@ -12,6 +13,8 @@ import static org.mockito.Mockito.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.time.LocalDateTime;
+
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,6 +37,9 @@ public class OrderServiceTest {
 
         List<MenuItem> menu = Arrays.asList(validItem, unavailableItem);
         restaurant = new Restaurant(1, "Orgada", true);
+        for (MenuItem item : menu) {
+            restaurant.addMenuItem(item);
+        }
     }
 
     @Test
@@ -77,6 +83,7 @@ public class OrderServiceTest {
     @Test
     void testCreateOrderBelowMinimumValueThrowsException() {
         MenuItem cheapItem = new MenuItem(3, "Water", 5.0, true);
+        restaurant.addMenuItem(cheapItem);
         List<OrderItem> items = Arrays.asList(new OrderItem(cheapItem, 1));
 
         Exception exception = assertThrows(IllegalArgumentException.class, () -> {
@@ -312,5 +319,35 @@ public class OrderServiceTest {
         });
 
         assertTrue(exception.getMessage().contains("Pricing strategy cannot be null"));
+    }
+    @Test
+    void testCreateExpressAndScheduledOrders() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 2));
+        ExpressOrder express = orderService.createExpressOrder(customer, restaurant, items, 3.0, "Nablus");
+        assertNotNull(express);
+        assertTrue(express.getFinalPrice() > express.getTotalPrice());
+
+        LocalDateTime futureTime = LocalDateTime.now().plusHours(2);
+        ScheduledOrder scheduled = orderService.createScheduledOrder(customer, restaurant, items, 3.0, "Nablus", futureTime);
+        assertNotNull(scheduled);
+        assertEquals(futureTime, scheduled.getScheduledDeliveryTime());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                orderService.createScheduledOrder(customer, restaurant, items, 3.0, "Nablus", LocalDateTime.now().minusHours(1)));
+    }
+
+    @Test
+    void testCancelOrderFreesAssignedDriverAndTerminalCannotBeRepriced() {
+        List<OrderItem> items = Arrays.asList(new OrderItem(validItem, 2));
+        Order order = orderService.createOrder(customer, restaurant, items, 3.0, "Nablus");
+        Driver driver = new Driver(1, "Adam", 3.0, 10.0);
+        driver.setAvailable(false);
+        order.setDriver(driver);
+
+        orderService.cancelOrder(order.getOrderID());
+        assertTrue(driver.isAvailable());
+
+        assertThrows(IllegalStateException.class, () ->
+                orderService.calculateOrderTotal(order.getOrderID(), 3.0, new NormalPricingStrategy()));
     }
 }

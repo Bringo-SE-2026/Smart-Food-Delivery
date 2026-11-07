@@ -24,6 +24,7 @@ public class DriverRepository {
 
     public DriverRepository() { this(true); }
 
+
     public DriverRepository(boolean useShared) {
         this.shared = useShared;
         driverList = useShared ? sharedDrivers : new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -36,6 +37,12 @@ public class DriverRepository {
             driverList.add(new ElectricVehicleDriver(4, "Omar", 8.0, 12.0, 80.0, 100.0));
         }
     }
+
+    public static synchronized void clearOnClose() {
+        synchronized (sharedDrivers) { sharedDrivers.clear(); }
+    }
+
+    public static DriverRepository createIsolated() {return new DriverRepository(false);}
     boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
     }

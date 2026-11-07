@@ -123,4 +123,16 @@ public class DeliveryServiceTest {
 
         assertSame(drivers.get(1), order.getDriver());
     }
+
+    @Test
+    void testCannotAssignDriverToDeliveredOrCancelledOrder() {
+        DriverRepository driverRepository = new DriverRepository();
+        DeliveryService deliveryService = new DeliveryService(driverRepository, new NearestDriverStrategy());
+        MenuItem menuItem = new MenuItem(1, "Burger", 20.0, true);
+        List<OrderItem> items = new ArrayList<>();
+        items.add(new OrderItem(menuItem, 2));
+        Order order = Order.restoreFromDatabase(1, null, null, items, 40.0, 4.0, "Nablus",
+                null, 40.0, false, OrderStatus.DELIVERED);
+        assertThrows(IllegalStateException.class, () -> deliveryService.assignDriver(order));
+    }
 }
