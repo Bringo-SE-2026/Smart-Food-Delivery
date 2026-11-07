@@ -1,5 +1,6 @@
 package org.example.fooddelivery.service;
 
+import org.example.fooddelivery.service.strategy.NearestDriverStrategy;
 import org.example.fooddelivery.domain.*;
 import org.example.fooddelivery.persistence.*;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -296,5 +298,60 @@ class ManualDriverAvailabilityTest {
         verify(jdbc.conn, never()).commit();
         assertNull(drivers.findById(99));
         assertOriginalUnchanged();
+    }
+
+    private ManagerServices services(OrderRepository orderRepo, DriverRepository driverRepo) {
+        return new ManagerServices(new RestaurantRepository(false), orderRepo, driverRepo,
+                new UserRepository(false));
+    }
+
+    @Test void pendingCancellationAutomaticallyReleasesAndHistoricalAssignmentDoesNotBlock() {
+        orders.insertOrder(order(100, null, OrderStatus.PENDING));
+        Order assigned = service.assignDriver(manager, 100, new NearestDriverStrategy());
+        int id = assigned.getDriver().getDriverID();
+        assertFalse(drivers.findById(id).isAvailable());
+        Driver available = DriverRepository.copyDriver(drivers.findById(id));
+        available.setAvailable(true);
+        assertThrows(IllegalStateException.class, () -> service.saveDriver(manager, available));
+        service.cancelOrder(manager, 100);
+        assertEquals(OrderStatus.CANCELLED, orders.findById(100).getOrderStatus());
+        assertTrue(drivers.findById(id).isAvailable());
+        assertDoesNotThrow(() -> service.saveDriver(manager, available));
+    }
+
+    @Test void paidDeliveryAutomaticallyReleasesAndHistoricalAssignmentDoesNotBlock() {
+        orders.insertOrder(order(100, null, OrderStatus.PENDING));
+        Order assigned = service.assignDriver(manager, 100, new NearestDriverStrategy());
+        int id = assigned.getDriver().getDriverID();
+        for (OrderStatus status : List.of(OrderStatus.CONFIRMED, OrderStatus.PREPARING,
+                OrderStatus.READY, OrderStatus.OUT_FOR_DELIVERY)) {
+            service.advanceOrderStatus(manager, 100, status);
+        }
+        service.recordCashPayment(manager, 100, assigned.getFinalPrice());
+        service.advanceOrderStatus(manager, 100, OrderStatus.DELIVERED);
+        assertTrue(drivers.findById(id).isAvailable());
+        assertEquals(OrderStatus.DELIVERED, orders.findById(100).getOrderStatus());
+        assertDoesNotThrow(() -> service.saveDriver(manager, DriverRepository.copyDriver(drivers.findById(id))));
+    }
+
+    @Test void manualMemoryCheckAndSaveHoldTheAssignmentAndReleaseMonitor() {
+        OrderRepository monitoredOrders = new OrderRepository(false) {
+            @Override public List<Order> getAllOrders() {
+                assertTrue(Thread.holdsLock(DriverRepository.class));
+                return super.getAllOrders();
+            }
+        };
+        DriverRepository monitoredDrivers = new DriverRepository(false) {
+            @Override public void saveDriver(Driver driver) {
+                assertTrue(Thread.holdsLock(DriverRepository.class));
+                super.saveDriver(driver);
+            }
+        };
+        ManagerServices monitored = services(monitoredOrders, monitoredDrivers);
+        monitoredDrivers.insertDriver(draft(true));
+        monitored.saveDriver(manager, draft(true));
+        monitoredOrders.insertOrder(order(100, null, OrderStatus.PENDING));
+        monitored.assignDriver(manager, 100, new NearestDriverStrategy());
+        monitored.cancelOrder(manager, 100);
     }
 }

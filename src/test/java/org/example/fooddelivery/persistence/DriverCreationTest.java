@@ -408,4 +408,36 @@ class DriverCreationTest {
             assertEquals(e.getMaxRangeKm(), ((ElectricVehicleDriver) actual).getMaxRangeKm());
         }
     }
+
+    @Test void concurrentSharedCreationAllocatesAndInsertsWithoutCollisions() throws Exception {
+        var a = new DriverRepository();
+        var b = new DriverRepository();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Driver>> futures = new ArrayList<>();
+            for (int i = 0; i < 80; i++) {
+                final int n = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return (n % 2 == 0 ? a : b).createDriver(draft("CAR", "New " + n));
+                }));
+            }
+            start.countDown();
+            Set<Integer> ids = new HashSet<>();
+            for (Future<Driver> future : futures) {
+                Driver saved = future.get(10, TimeUnit.SECONDS);
+                assertTrue(saved.getDriverID() > 4);
+                assertTrue(ids.add(saved.getDriverID()));
+                assertDriver(saved, b.findById(saved.getDriverID()));
+            }
+            assertEquals(84, a.getAllDrivers().size());
+            assertEquals(80, ids.size());
+            assertEquals("Adam", a.findById(1).getDriverName());
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
 }
