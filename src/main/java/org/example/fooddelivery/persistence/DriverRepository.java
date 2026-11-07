@@ -37,6 +37,11 @@ public class DriverRepository {
             driverList.add(new ElectricVehicleDriver(4, "Omar", 8.0, 12.0, 80.0, 100.0));
         }
     }
+
+    public static synchronized void clearOnClose() {
+        synchronized (sharedDrivers) { sharedDrivers.clear(); }
+    }
+
     public static DriverRepository createIsolated() {return new DriverRepository(false);}
     boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();

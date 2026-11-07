@@ -43,6 +43,10 @@ public class RestaurantRepository {
         }
     }
 
+    public static synchronized void clearOnClose() {
+        synchronized (SHARED_RESTAURANTS) { SHARED_RESTAURANTS.clear(); }
+    }
+
     public static RestaurantRepository createIsolated() {return new RestaurantRepository(false);}
 
     public static synchronized void resetSharedStorage() {

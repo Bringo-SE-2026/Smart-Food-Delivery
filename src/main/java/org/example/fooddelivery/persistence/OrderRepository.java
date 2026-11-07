@@ -71,6 +71,15 @@ public class OrderRepository implements OrderStorage {
             orderList.add(order);
         }
     }
+
+    public static synchronized void clearOnClose() {
+        synchronized (sharedOrders) {
+            sharedOrders.clear();
+            sharedNextId = 1;
+            NotificationOutbox.shared().clearMemory();
+        }
+    }
+
     public NotificationRepository notifications() { return notifications; }
 
     public void addNotificationObserver(DurableOrderObserver observer) {
