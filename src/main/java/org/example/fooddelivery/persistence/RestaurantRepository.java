@@ -81,52 +81,70 @@ public class RestaurantRepository {
     }
 
     public void syncFromDatabase() {
-        if (!shouldUseDatabase()) return;
-        String sql = "SELECT r.restaurant_id, r.name AS r_name, r.is_open, r.category, r.latitude, r.longitude, " +
+        if (!shouldUseDatabase()) {
+            return;
+        }
+
+        String sql = "SELECT r.restaurant_id, r.name AS r_name, r.is_open, r.category, r.*, " +
                 "m.item_id, m.name AS m_name, m.price, m.is_available " +
                 "FROM restaurants r " +
                 "LEFT JOIN menu_items m ON r.restaurant_id = m.restaurant_id " +
                 "ORDER BY r.restaurant_id, m.item_id";
 
-        Map<Integer, Restaurant> loadedMap = new LinkedHashMap<>();
+        synchronized (restaurants) {
+            Map<Integer, Restaurant> loadedMap = new LinkedHashMap<>();
 
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement stmt = conn.prepareStatement(sql);
+                 ResultSet rs = stmt.executeQuery()) {
 
-            while (rs.next()) {
-                int rId = rs.getInt("restaurant_id");
-                Restaurant restaurant = loadedMap.get(rId);
-                if (restaurant == null) {
-                    restaurant = new Restaurant(
-                            rId,
-                            rs.getString("r_name"),
-                            rs.getBoolean("is_open"),
-                            rs.getObject("latitude", Double.class),
-                            rs.getObject("longitude", Double.class)
-                    );
-                    String category = rs.getString("category");
-                    restaurant.setCategory(category != null ? category : "Uncategorized");
-                    loadedMap.put(rId, restaurant);
+                while (rs.next()) {
+                    int rId = rs.getInt("restaurant_id");
+                    Restaurant restaurant = loadedMap.get(rId);
+                    if (restaurant == null) {
+                        restaurant = new Restaurant(
+                                rId,
+                                rs.getString("r_name"),
+                                rs.getBoolean("is_open")
+                        );
+                        String category = rs.getString("category");
+                        restaurant.setCategory(category != null ? category : "Uncategorized");
+
+                        try {
+                            double lat = rs.getDouble("latitude");
+                            if (!rs.wasNull() && Double.isFinite(lat) && lat >= -90.0 && lat <= 90.0) {
+                                restaurant.setLatitude(lat);
+                            }
+                        } catch (SQLException ignored) {
+                        }
+                        try {
+                            double lon = rs.getDouble("longitude");
+                            if (!rs.wasNull() && Double.isFinite(lon) && lon >= -180.0 && lon <= 180.0) {
+                                restaurant.setLongitude(lon);
+                            }
+                        } catch (SQLException ignored) {
+                        }
+                        loadedMap.put(rId, restaurant);
+                    }
+
+                    int itemId = rs.getInt("item_id");
+                    if (!rs.wasNull() && itemId > 0) {
+                        MenuItem item = new MenuItem(
+                                itemId,
+                                rs.getString("m_name"),
+                                rs.getDouble("price"),
+                                rs.getBoolean("is_available")
+                        );
+                        restaurant.addMenuItem(item);
+                    }
                 }
 
-                int itemId = rs.getInt("item_id");
-                if (!rs.wasNull()) {
-                    MenuItem item = new MenuItem(
-                            itemId,
-                            rs.getString("m_name"),
-                            rs.getDouble("price"),
-                            rs.getBoolean("is_available")
-                    );
-                    restaurant.addMenuItem(item);
-                }
+                restaurants.clear();
+                restaurants.addAll(loadedMap.values());
+
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to sync restaurants from database: " + e.getMessage(), e);
             }
-
-            restaurants.clear();
-            restaurants.addAll(loadedMap.values());
-
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not load restaurants.", e);
         }
     }
 
