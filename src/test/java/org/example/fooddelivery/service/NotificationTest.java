@@ -239,4 +239,36 @@ class NotificationTest {
         assertEquals("customer:nana", NotificationRepository.customerRecipient(" NANA "));
     }
 
+    @Test
+    void checkoutAndManagerLifecyclePublishToSameInbox() {
+        RestaurantRepository restaurants = new RestaurantRepository(false);
+        OrderRepository orders = new OrderRepository(false);
+        UserRepository users = new UserRepository(false);
+        DriverRepository drivers = new DriverRepository(false);
+        CustomerServices customers = new CustomerServices(restaurants, orders, users, drivers);
+        ManagerServices managers = new ManagerServices(restaurants, orders, drivers, users);
+        User manager = new User("manager", "pass", Role.Manger);
+        customer.setAddress("Nablus");
+        Restaurant restaurant = restaurants.findById(1);
+        ShoppingCart.Snapshot cart = new ShoppingCart.Snapshot(restaurant,
+                List.of(new OrderItem(restaurant.getMenu().get(0), 1)), "notification-checkout");
+        Order saved = customers.checkout(customer, cart, "Nablus");
+        customers.checkout(customer, cart, "Nablus");
+        assertEquals(1, customers.notifications(customer).size());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.CONFIRMED);
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.PREPARING);
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.READY);
+        managers.assignDriver(manager, saved.getOrderID(), new NearestDriverStrategy());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.OUT_FOR_DELIVERY);
+        managers.recordCashPayment(manager, saved.getOrderID(), saved.getFinalPrice());
+        managers.advanceOrderStatus(manager, saved.getOrderID(), OrderStatus.DELIVERED);
+        assertEquals(7, customers.notifications(customer).size());
+        String deliveredId = "customer:nana/" + saved.getOrderID() + "/DELIVERED/"
+                + saved.getDriver().getDriverID();
+        Notification delivered = customers.notifications(customer).stream()
+                .filter(event -> event.id().equals(deliveredId)).findFirst().orElseThrow();
+        assertEquals("Order #" + saved.getOrderID() + " is now DELIVERED. Driver: "
+                + saved.getDriver().getDriverName() + ".", delivered.message());
+    }
+
 }

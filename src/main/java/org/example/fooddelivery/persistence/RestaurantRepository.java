@@ -7,18 +7,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.sql.Types;
 
 public class RestaurantRepository {
 
     private static final Logger LOGGER = Logger.getLogger(RestaurantRepository.class.getName());
-    private static final List<Restaurant> sharedRestaurants = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final List<Restaurant> SHARED_RESTAURANTS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Restaurant> restaurants;
     private final boolean shared;
 
@@ -27,7 +25,7 @@ public class RestaurantRepository {
 
     public RestaurantRepository(boolean useShared) {
         shared = useShared;
-        restaurants = useShared ? sharedRestaurants : new java.util.concurrent.CopyOnWriteArrayList<>();
+        restaurants = useShared ? SHARED_RESTAURANTS : new java.util.concurrent.CopyOnWriteArrayList<>();
         if (shouldUseDatabase() || !restaurants.isEmpty()) return;
         synchronized (restaurants) {
             if (shouldUseDatabase() || !restaurants.isEmpty()) return;
@@ -46,6 +44,25 @@ public class RestaurantRepository {
     }
 
     public static RestaurantRepository createIsolated() {return new RestaurantRepository(false);}
+
+    public static synchronized void resetSharedStorage() {
+        synchronized (SHARED_RESTAURANTS) {
+            SHARED_RESTAURANTS.clear();
+            seedDefaultRestaurants(SHARED_RESTAURANTS);
+        }
+    }
+
+    private static void seedDefaultRestaurants(List<Restaurant> target) {
+        Restaurant r1 = new Restaurant(1, "Burger King", true, "Fast Food", 32.2211, 35.2544);
+        r1.addMenuItem(new MenuItem(1, "Burger", 20.0, true));
+        r1.addMenuItem(new MenuItem(2, "Fries", 10.0, false));
+
+        Restaurant r2 = new Restaurant(2, "Pizza Time", false, "Pizza", 32.2250, 35.2420);
+        r2.addMenuItem(new MenuItem(3, "Margarita", 30.0, true));
+
+        target.add(r1);
+        target.add(r2);
+    }
 
     private boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();

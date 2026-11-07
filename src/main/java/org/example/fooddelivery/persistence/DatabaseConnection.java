@@ -51,4 +51,12 @@ public final class DatabaseConnection {
         }
         return DriverManager.getConnection(url);
     }
+
+    public static void clearTemporaryStorage() {
+        UserRepository.resetSharedStorage();
+        RestaurantRepository.resetSharedStorage();
+        DriverRepository.resetSharedStorage();
+        OrderRepository.resetSharedStorage();
+        NotificationRepository.resetSharedStorage();
+    }
 }

@@ -78,12 +78,12 @@ public abstract class CustomerPageController implements UserAwareController {
         task.setOnSucceeded(
                 e -> {
                     reads.remove(task);
-                    if (active && !session.isClosed()) done.accept(task.getValue());
+                    if (active && (session == null || !session.isClosed())) done.accept(task.getValue());
                 });
         task.setOnFailed(
                 e -> {
                     reads.remove(task);
-                    if (active && !session.isClosed()) failed.accept(task.getException());
+                    if (active && (session == null || !session.isClosed())) failed.accept(task.getException());
                 });
         task.setOnCancelled(e -> reads.remove(task));
         start(task);
@@ -93,11 +93,11 @@ public abstract class CustomerPageController implements UserAwareController {
             Node source, Callable<T> work, Consumer<T> done, Consumer<Throwable> failed) {
         if (mutating) return;
         mutating = true;
-        Node root = source.getScene().getRoot();
-        root.setDisable(true);
-        Window window = source.getScene().getWindow();
+        Node root = source != null && source.getScene() != null ? source.getScene().getRoot() : null;
+        if (root != null) root.setDisable(true);
+        Window window = source != null && source.getScene() != null ? source.getScene().getWindow() : null;
         EventHandler<WindowEvent> guard = Event::consume;
-        window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, guard);
+        if (window != null) window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, guard);
         Task<T> task =
                 new Task<>() {
                     @Override
@@ -108,18 +108,18 @@ public abstract class CustomerPageController implements UserAwareController {
         Runnable unlock =
                 () -> {
                     mutating = false;
-                    root.setDisable(false);
-                    window.removeEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, guard);
+                    if (root != null) root.setDisable(false);
+                    if (window != null) window.removeEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, guard);
                 };
         task.setOnSucceeded(
                 e -> {
                     unlock.run();
-                    if (active && !session.isClosed()) done.accept(task.getValue());
+                    if (active && (session == null || !session.isClosed())) done.accept(task.getValue());
                 });
         task.setOnFailed(
                 e -> {
                     unlock.run();
-                    if (active && !session.isClosed()) failed.accept(task.getException());
+                    if (active && (session == null || !session.isClosed())) failed.accept(task.getException());
                 });
         start(task);
     }
