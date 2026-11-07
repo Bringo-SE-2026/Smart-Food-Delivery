@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 public class OrderService {
     private final OrderStorage orderRepository;
@@ -22,6 +23,7 @@ public class OrderService {
     private final List<OrderObserver> observers = new ArrayList<>();
     public static final double MAX_DELIVERY_RADIUS_KM = 15.0;
     public static final double MINIMUM_ORDER_VALUE = 10.0;
+    public static final double MAX_ORDER_TOTAL = 1_000_000_000.0;
 
     public OrderService(OrderStorage orderRepository) {
         this(orderRepository, null);
@@ -85,7 +87,7 @@ public class OrderService {
                 items,
                 subtotal,
                 deliveryDistance,
-                deliveryAddress
+                deliveryAddress.trim()
         );
         newOrder.setFinalPrice(calculateFinalPrice(newOrder, deliveryDistance, strategy));
         orderRepository.insertOrder(newOrder);
@@ -133,10 +135,9 @@ public class OrderService {
             );
         }
 
-        if (!isValidDeliveryAddress(deliveryAddress)) {
+        if (!isMeaningfulAddress(deliveryAddress)) {
             throw new IllegalArgumentException("Invalid delivery address.");
         }
-
 
         if (!Double.isFinite(deliveryDistance) || deliveryDistance <= 0 || deliveryDistance > MAX_DELIVERY_RADIUS_KM) {
             throw new IllegalArgumentException(
@@ -145,13 +146,12 @@ public class OrderService {
             );
         }
 
-        List<MenuItem> restaurantMenu = restaurant.getMenu();
-        boolean checkMenuOwnership = restaurantMenu != null && !restaurantMenu.isEmpty();
+        List<MenuItem> currentMenu = restaurant.getMenu();
 
         double calculatedTotal = 0.0;
+        int totalQty = 0;
 
         for (OrderItem item : items) {
-
             if (item == null || item.getMenuItem() == null) {
                 throw new IllegalArgumentException(
                         "Invalid menu item found in the order."
@@ -167,28 +167,6 @@ public class OrderService {
                 );
             }
 
-            if (checkMenuOwnership) {
-                MenuItem matchingInMenu = null;
-                for (MenuItem menuEntry : restaurantMenu) {
-                    if (menuEntry != null && menuEntry.getId() == orderedMenuItem.getId()) {
-                        matchingInMenu = menuEntry;
-                        break;
-                    }
-                }
-                if (matchingInMenu == null) {
-                    throw new IllegalArgumentException(
-                            "Item '" + orderedMenuItem.getName()
-                                    + "' does not belong to restaurant '" + restaurant.getName() + "'."
-                    );
-                }
-                if (!matchingInMenu.isAvailable()) {
-                    throw new IllegalArgumentException(
-                            "Item '" + matchingInMenu.getName()
-                                    + "' is currently unavailable."
-                    );
-                }
-            }
-
             if (item.getQuantity() <= 0) {
                 throw new IllegalArgumentException(
                         "Invalid quantity for item '"
@@ -197,11 +175,54 @@ public class OrderService {
                 );
             }
 
-            if (!Double.isFinite(orderedMenuItem.getPrice()) || orderedMenuItem.getPrice() < 0)
-                throw new IllegalArgumentException("Invalid menu price.");
-            calculatedTotal += orderedMenuItem.getPrice() * item.getQuantity();
-            if (!Double.isFinite(calculatedTotal))
-                throw new IllegalArgumentException("Order amount is too large.");
+            double unitPrice = orderedMenuItem.getPrice();
+            if (!Double.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > MAX_ORDER_TOTAL) {
+                throw new IllegalArgumentException(
+                        "Invalid price for item '" + orderedMenuItem.getName() + "'."
+                );
+            }
+
+            if (currentMenu == null || currentMenu.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
+                );
+            }
+
+            MenuItem liveItem = null;
+            for (MenuItem m : currentMenu) {
+                if (m != null && m.getId() == orderedMenuItem.getId()) {
+                    liveItem = m;
+                    break;
+                }
+            }
+            if (liveItem == null) {
+                throw new IllegalArgumentException(
+                        "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
+                );
+            }
+            if (!liveItem.isAvailable()) {
+                throw new IllegalArgumentException(
+                        "Item '" + liveItem.getName() + "' is currently unavailable."
+                );
+            }
+            if (Double.compare(liveItem.getPrice(), unitPrice) != 0
+                    || !Objects.equals(liveItem.getName(), orderedMenuItem.getName())) {
+                throw new IllegalArgumentException(
+                        "Price discrepancy detected for item '" + liveItem.getName() + "'."
+                );
+            }
+
+            try {
+                totalQty = Math.addExact(totalQty, item.getQuantity());
+            } catch (ArithmeticException ex) {
+                throw new IllegalArgumentException("Order item quantity overflow.", ex);
+            }
+
+            double lineTotal = unitPrice * item.getQuantity();
+            calculatedTotal += lineTotal;
+            if (!Double.isFinite(lineTotal) || !Double.isFinite(calculatedTotal) || calculatedTotal > MAX_ORDER_TOTAL) {
+                throw new IllegalArgumentException("Order total numerical overflow.");
+            }
         }
 
         if (calculatedTotal < MINIMUM_ORDER_VALUE) {
@@ -212,7 +233,7 @@ public class OrderService {
             );
         }
 
-        return calculatedTotal;
+        return Math.round(calculatedTotal * 100.0) / 100.0;
     }
 
     public Order cancelOrder(int orderId) {
@@ -342,13 +363,24 @@ public class OrderService {
         if (order.getOrderStatus() == OrderStatus.DELIVERED || order.getOrderStatus() == OrderStatus.CANCELLED || order.isPaid()) {
             throw new IllegalStateException("Delivered, cancelled, or paid orders cannot be modified.");
         }
-        if (!Double.isFinite(distance) || distance <= 0 || distance > 15.0
-                || Math.abs(distance - order.getDeliveryDistance()) > 0.001)
-            throw new IllegalArgumentException("Repricing must use the recorded delivery distance.");
-        double finalPrice = calculateFinalPrice(order, distance, strategy);
-        Order updated =order.copy();
-        updated.setFinalPrice(finalPrice);
-        orderRepository.saveOrder(updated);
+        double recordedDistance = order.getDeliveryDistance();
+        if (!Double.isFinite(distance) || distance <= 0 || distance > MAX_DELIVERY_RADIUS_KM) {
+            throw new IllegalArgumentException("Invalid delivery distance.");
+        }
+        if (!Double.isFinite(recordedDistance) || recordedDistance <= 0 || recordedDistance > MAX_DELIVERY_RADIUS_KM) {
+            throw new IllegalArgumentException("Invalid recorded order delivery distance.");
+        }
+        if (Math.abs(distance - recordedDistance) > 1e-6) {
+            throw new IllegalArgumentException(
+                    "Distance mismatch: repricing must use the order's recorded delivery distance ("
+                            + recordedDistance + " km)."
+            );
+        }
+        double finalPrice = calculateFinalPrice(order, recordedDistance, strategy);
+        Order updatedCopy = order.copy();
+        updatedCopy.setFinalPrice(finalPrice);
+        orderRepository.saveOrder(updatedCopy);
+
         order.setFinalPrice(finalPrice);
         return finalPrice;
     }
@@ -375,7 +407,7 @@ public class OrderService {
                 items,
                 subtotal,
                 deliveryDistance,
-                deliveryAddress
+                deliveryAddress.trim()
         );
         express.setFinalPrice(calculateFinalPrice(express, deliveryDistance, effectiveStrategy));
         orderRepository.insertOrder(express);
@@ -411,7 +443,7 @@ public class OrderService {
                 items,
                 subtotal,
                 deliveryDistance,
-                deliveryAddress,
+                deliveryAddress.trim(),
                 scheduledDeliveryTime
         );
         scheduled.setFinalPrice(calculateFinalPrice(scheduled, deliveryDistance, effectiveStrategy));
@@ -428,7 +460,10 @@ public class OrderService {
         if (order instanceof ExpressOrder express && !(strategy instanceof ExpressPricingStrategy)) {
             finalPrice += express.getExpressFee();
         }
-        return finalPrice;
+        if (!Double.isFinite(finalPrice) || finalPrice < 0 || finalPrice > MAX_ORDER_TOTAL) {
+            throw new IllegalArgumentException("Invalid calculated final price.");
+        }
+        return Math.round(finalPrice * 100.0) / 100.0;
     }
     public static boolean isMeaningfulAddress(String deliveryAddress) {
         if (deliveryAddress == null) return false;

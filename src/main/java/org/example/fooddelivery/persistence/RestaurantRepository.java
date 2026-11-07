@@ -16,12 +16,14 @@ import java.util.logging.Logger;
 import java.sql.Types;
 
 public class RestaurantRepository {
+
     private static final Logger LOGGER = Logger.getLogger(RestaurantRepository.class.getName());
     private static final List<Restaurant> sharedRestaurants = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Restaurant> restaurants;
     private final boolean shared;
 
     public RestaurantRepository() { this(true); }
+
 
     public RestaurantRepository(boolean useShared) {
         shared = useShared;
@@ -42,6 +44,8 @@ public class RestaurantRepository {
             restaurants.add(r2);
         }
     }
+
+    public static RestaurantRepository createIsolated() {return new RestaurantRepository(false);}
 
     private boolean shouldUseDatabase() {
         return shared ? DatabaseConnection.isConfigured() : DatabaseConnection.hasCustomConnectionSupplier();
