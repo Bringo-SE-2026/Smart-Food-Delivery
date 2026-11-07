@@ -2,6 +2,7 @@ package org.example.fooddelivery.persistence;
 
 import org.example.fooddelivery.domain.Notification;
 import org.example.fooddelivery.domain.Order;
+import org.example.fooddelivery.service.DeliveryMailSender;
 import org.example.fooddelivery.service.observer.DurableOrderObserver;
 
 import java.sql.*;
@@ -15,20 +16,31 @@ public final class NotificationOutbox {
     private record Delivery(NotificationRepository inbox, Notification notification) { }
     private record Key(NotificationRepository inbox, String id) { }
     private record Pending(Delivery delivery, int attempts, Instant availableAt) { }
-    private record Capturing(Instant timestamp, List<Delivery> deliveries) { }
+    private record Capturing(Instant timestamp, List<Delivery> deliveries, List<DeliveryEmailOutbox.Email> emails) { }
     public static final class Batch {
         private final List<Delivery> deliveries;
-        private Batch(List<Delivery> deliveries) { this.deliveries = List.copyOf(deliveries); }
+        private final DeliveryEmailOutbox.Email email;
+        private Batch(Capturing capture) {
+            deliveries = List.copyOf(capture.deliveries());
+            email = capture.emails() == null || capture.emails().isEmpty() ? null : capture.emails().getFirst();
+        }
     }
     private static final ThreadLocal<Capturing> CAPTURE = new ThreadLocal<>();
-    private static final NotificationOutbox SHARED = new NotificationOutbox(Clock.systemUTC(), DatabaseConnection::isConfigured);
+    private static final NotificationOutbox SHARED = new NotificationOutbox(Clock.systemUTC(),
+            DatabaseConnection::isConfigured, DeliveryMailSender.fromEnvironment());
     private final Clock clock;
     private final BooleanSupplier databaseMode;
+    private final DeliveryEmailOutbox deliveryEmails;
     private final Map<Key, Pending> pending = new LinkedHashMap<>();
     private final Set<Key> inFlight = new HashSet<>();
 
     public NotificationOutbox(Clock clock, BooleanSupplier databaseMode) {
+        this(clock, databaseMode, null);
+    }
+
+    public NotificationOutbox(Clock clock, BooleanSupplier databaseMode, DeliveryMailSender sender) {
         this.clock = Objects.requireNonNull(clock);
+        this.deliveryEmails = new DeliveryEmailOutbox(clock, sender);
         this.databaseMode = Objects.requireNonNull(databaseMode);
     }
     public static NotificationOutbox shared() { return SHARED; }
@@ -38,11 +50,11 @@ public final class NotificationOutbox {
 
     Batch prepare(Order order, List<DurableOrderObserver> observers) {
         if (CAPTURE.get() != null) throw new IllegalStateException("Nested notification capture is not supported");
-        Capturing capture = new Capturing(clock.instant(), new ArrayList<>());
+        Capturing capture = new Capturing(clock.instant(), new ArrayList<>(), deliveryEmails.enabled() ? new ArrayList<>() : null);
         CAPTURE.set(capture);
         try {
             for (DurableOrderObserver observer : observers) observer.update(order);
-            return new Batch(capture.deliveries());
+            return new Batch(capture);
         } finally { CAPTURE.remove(); }
     }
 
@@ -52,6 +64,25 @@ public final class NotificationOutbox {
         capture.deliveries().add(new Delivery(inbox, new Notification(recipient + "/" + orderId + "/" + event,
                 recipient, orderId, message, capture.timestamp(), false)));
         return true;
+    }
+
+    public static void captureDeliveryEmail(int orderId, String recipient, String subject, String body) {
+        Capturing capture = CAPTURE.get();
+        if (capture != null && capture.emails() != null) {
+            capture.emails().add(new DeliveryEmailOutbox.Email(orderId, recipient, subject, body));
+        }
+    }
+
+    void enqueueDeliveryEmail(Connection connection, Batch batch) throws SQLException {
+        deliveryEmails.enqueueBeforeOrderWrite(connection, batch.email);
+    }
+
+    void enqueueDeliveryEmailInMemory(Batch batch) {
+        deliveryEmails.enqueueInMemory(batch.email);
+    }
+
+    public void dispatchDeliveryEmail() {
+        deliveryEmails.dispatch(databaseMode.getAsBoolean());
     }
 
     /** Called only by the order transaction owner, on its connection before commit. */
@@ -88,7 +119,7 @@ public final class NotificationOutbox {
         return databaseMode.getAsBoolean() ? dispatchDatabase(limit) : dispatchMemory(limit);
     }
 
-    private static long backoffSeconds(int attempts) { return Math.min(60L, 1L << Math.min(attempts, 6)); }
+    static long backoffSeconds(int attempts) { return Math.min(60L, 1L << Math.min(attempts, 6)); }
 
     private int dispatchMemory(int limit) {
         Map<Key, Pending> due = new LinkedHashMap<>();
@@ -181,5 +212,8 @@ public final class NotificationOutbox {
     }
 
     public int pendingMemoryCount() { synchronized (pending) { return pending.size(); } }
-    public void clearMemory() { synchronized (pending) { pending.clear(); } }
+    public void clearMemory() {
+        synchronized (pending) { pending.clear(); }
+        deliveryEmails.clearMemory();
+    }
 }
