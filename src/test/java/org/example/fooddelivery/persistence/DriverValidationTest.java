@@ -312,4 +312,31 @@ class DriverValidationTest {
             }
         }
     }
+
+    @Test
+    void invalidDriverInAtomicOrderTransactionRollsBackBeforeAnyWriteOrCacheMutation()
+            throws Exception {
+        Connection conn = mock(Connection.class);
+        when(conn.getAutoCommit()).thenReturn(true);
+        DatabaseConnection.setConnectionSupplier(() -> conn);
+
+        Driver invalid = legacyDriver();
+        when(invalid.getEtaMinutes()).thenReturn(Double.NaN);
+
+        Order order = new Order(100, null, null, null, 20, 2, "Nablus");
+        order.setDriver(invalid);
+
+        List<Driver> beforeDrivers = drivers.getAllDrivers();
+        List<Order> beforeOrders = orders.getAllOrders();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> orders.assignDriverAtomically(order, invalid, drivers));
+
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+        verify(conn, never()).prepareStatement(anyString());
+
+        assertEquals(beforeDrivers, drivers.getAllDrivers());
+        assertEquals(beforeOrders, orders.getAllOrders());
+    }
 }

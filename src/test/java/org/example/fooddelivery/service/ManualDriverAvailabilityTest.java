@@ -32,6 +32,7 @@ class ManualDriverAvailabilityTest {
     void setup() {
         DatabaseConnection.resetConnectionState();
         DatabaseConnection.setDatabaseUrlForTesting("");
+        DatabaseConnection.clearTemporaryStorage();
         orders = new OrderRepository(false);
         drivers = new DriverRepository(false);
         service = new ManagerServices(
@@ -45,7 +46,9 @@ class ManualDriverAvailabilityTest {
 
     @AfterEach
     void cleanup() {
+
         DatabaseConnection.resetConnectionState();
+        DatabaseConnection.clearTemporaryStorage();
     }
 
     private Order order(int id, Driver driver, OrderStatus status) {
@@ -353,5 +356,31 @@ class ManualDriverAvailabilityTest {
         monitoredOrders.insertOrder(order(100, null, OrderStatus.PENDING));
         monitored.assignDriver(manager, 100, new NearestDriverStrategy());
         monitored.cancelOrder(manager, 100);
+    }
+
+    @Test
+    void sharedOrdersBlockAcrossRepositoryInstancesWhileIsolatedStorageRemainsIndependent() {
+        OrderRepository sharedOrders = new OrderRepository();
+        DriverRepository sharedDrivers = new DriverRepository();
+        sharedDrivers.saveDriver(DriverRepository.copyDriver(original));
+        sharedOrders.insertOrder(order(100, DriverRepository.copyDriver(original), OrderStatus.READY));
+
+        ManagerServices anotherShared = services(new OrderRepository(), new DriverRepository());
+        assertThrows(IllegalStateException.class,
+                () -> anotherShared.saveDriver(manager, draft(true)));
+        assertFalse(sharedDrivers.findById(40).isAvailable());
+
+        service.saveDriver(manager, draft(true));
+        assertTrue(drivers.findById(40).isAvailable());
+
+        orders.insertOrder(order(100, DriverRepository.copyDriver(original), OrderStatus.PENDING));
+        DriverRepository otherIsolatedDrivers = new DriverRepository(false);
+        ManagerServices otherIsolated = services(new OrderRepository(false), otherIsolatedDrivers);
+        otherIsolatedDrivers.insertDriver(draft(true));
+        otherIsolated.saveDriver(manager, draft(true));
+        assertTrue(otherIsolatedDrivers.findById(40).isAvailable());
+
+        assertThrows(IllegalStateException.class,
+                () -> service.saveDriver(manager, draft(true)));
     }
 }

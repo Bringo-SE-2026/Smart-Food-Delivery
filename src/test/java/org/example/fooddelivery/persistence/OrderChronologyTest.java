@@ -40,7 +40,8 @@ class OrderChronologyTest {
     @BeforeEach void setup() {
         DatabaseConnection.resetConnectionState();
         DatabaseConnection.setDatabaseUrlForTesting("");
-        orders = new OrderRepository(false);
+        NotificationRepository.resetSharedStorage();
+        orders = new OrderRepository(false, new NotificationOutbox(CLOCK, () -> false));
         drivers = new DriverRepository(false);
         restaurants = new RestaurantRepository(false);
         customer.setAddress("Nablus");
@@ -48,6 +49,7 @@ class OrderChronologyTest {
     }
     @AfterEach void cleanup() {
         DatabaseConnection.resetConnectionState();
+        NotificationRepository.resetSharedStorage();
     }
 
     private Order restored(int type, int id, OrderStatus status, LocalDateTime createdAt) {
@@ -74,7 +76,7 @@ class OrderChronologyTest {
 
     @Test void repositoriesAndCustomerManagerListingsUseDatesThenDescendingIdWithNullsLast() {
         addDisagreeingIdsAndDates();
-        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false));
+        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false), drivers);
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         assertEquals(List.of(3, 2, 800, 900, 1000, 400, 1), ids(orders.getAllOrders()));
         assertEquals(List.of(3, 2, 800, 900, 1000, 400), ids(orders.findOrdersByCustomer("CHRONOLOGY")));
@@ -89,7 +91,7 @@ class OrderChronologyTest {
                     OLD.plusDays(i)));
         }
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
-        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false));
+        CustomerServices customers =new CustomerServices(restaurants, orders, new UserRepository(false), drivers);
         assertEquals(List.of(989, 990, 991, 992, 993, 994, 995, 996),
                 ids(managers.listAllOrders(manager).stream().limit(8).toList()));
         assertEquals(List.of(990, 992, 994), ids(customers.list(customer).stream()
@@ -230,7 +232,7 @@ class OrderChronologyTest {
     }
 
     @Test void mockedJdbcBothReadPathsMapLocalDateTimeAndApplyIdenticalNullLastOrderingForEverySubtype() throws Exception {
-        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false));
+        CustomerServices customers = new CustomerServices(restaurants, orders, new UserRepository(false), drivers);
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         for (String type : List.of("STANDARD", "EXPRESS", "SCHEDULED")) {
             Rows rows = new Rows(type);
@@ -257,34 +259,48 @@ class OrderChronologyTest {
         }
     }
 
-    @Test void mockedJdbcWriteBindsCreationTimeExplicitlyAndUpsertNeverUpdatesIt() throws Exception {
+    @Test
+    void mockedJdbcInsertBindsCreationTimeExplicitlyAndUpsertNeverUpdatesIt() throws Exception {
         Connection connection = mock(Connection.class);
         PreparedStatement write = mock(PreparedStatement.class);
         when(connection.getAutoCommit()).thenReturn(true);
         when(connection.prepareStatement(anyString())).thenReturn(write);
         when(write.executeUpdate()).thenReturn(1);
         DatabaseConnection.setConnectionSupplier(() -> connection);
+
         for (LocalDateTime original : Arrays.asList(OLD, null)) {
             for (int type = 0; type < 4; type++) {
                 clearInvocations(connection, write);
                 int id = 100 + type + (original == null ? 10 : 0);
                 Order order = restored(type, id, OrderStatus.PENDING, original);
-                orders.saveOrder(order);
+                orders.insertOrder(order);
+
                 Order update = order.copy();
                 update.setFinalPrice(55);
                 update.setPaid(true);
                 update.setOrderStatus(OrderStatus.CONFIRMED);
                 orders.saveOrder(update);
-                if (original == null) verify(write, times(2)).setNull(13, Types.TIMESTAMP);
-                else verify(write, times(2)).setObject(13, original, Types.TIMESTAMP);
+
+                if (original == null) {
+                    verify(write, times(2)).setNull(13, Types.TIMESTAMP);
+                } else {
+                    verify(write, times(2)).setObject(13, original, Types.TIMESTAMP);
+                }
+
                 ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
                 verify(connection, atLeastOnce()).prepareStatement(sql.capture());
-                List<String> orderSql = sql.getAllValues().stream().filter(s -> s.startsWith("INSERT INTO orders")).toList();
+                List<String> orderSql = sql.getAllValues().stream()
+                        .filter(s -> s.startsWith("INSERT INTO orders")).toList();
+
                 assertEquals(2, orderSql.size());
                 assertTrue(orderSql.get(0).contains("scheduled_delivery_time, created_at)"));
+                assertFalse(orderSql.get(0).contains("ON CONFLICT"),
+                        "New insertion must remain strict");
+
                 String updateClause = orderSql.get(1).split("DO UPDATE SET ")[1];
                 assertFalse(updateClause.contains("created_at"));
-                assertFalse(orderSql.get(0).contains("CURRENT_TIMESTAMP"), "Unknown timestamps must be stored as NULL");
+                assertFalse(orderSql.get(0).contains("CURRENT_TIMESTAMP"),
+                        "Unknown timestamps must be stored as NULL");
                 assertEquals(original, orders.findById(id).getCreatedAt());
                 verify(connection, times(2)).commit();
             }

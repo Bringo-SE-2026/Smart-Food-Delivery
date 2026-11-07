@@ -156,4 +156,26 @@ class OrderIdRegressionTest {
         verify(next, times(3)).executeQuery();
         verify(conn, never()).prepareStatement(contains("setval"));
     }
+
+    @Test
+    void mockedJdbcDuplicateInsertRollsBackBeforeTouchingItems() throws Exception {
+        Connection conn = mock(Connection.class);
+        PreparedStatement insert = mock(PreparedStatement.class);
+
+        when(conn.prepareStatement(anyString())).thenReturn(insert);
+        when(insert.executeUpdate())
+                .thenThrow(new SQLException("duplicate key", "23505"));
+
+        DatabaseConnection.setConnectionSupplier(() -> conn);
+        OrderRepository repo = new OrderRepository(false);
+
+        assertThrows(IllegalStateException.class,
+                () -> repo.insertOrder(order(1, 9)));
+
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+        verify(conn, never()).prepareStatement(contains("DELETE FROM order_items"));
+        verify(conn, never()).prepareStatement(contains("ON CONFLICT"));
+        assertNull(repo.findById(1));
+    }
 }
