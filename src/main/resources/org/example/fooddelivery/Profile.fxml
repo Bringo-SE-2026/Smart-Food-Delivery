@@ -12,7 +12,7 @@
             <HBox alignment="TOP_LEFT" spacing="18" styleClass="page-heading">
                 <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
                     <Label text="My Profile" wrapText="true" maxWidth="Infinity" styleClass="page-title"/>
-                    <Label text="Your account, in one place." styleClass="subtitle" wrapText="true"/>
+                    <Label text="Manage your personal information and delivery address." styleClass="subtitle" wrapText="true"/>
                 </VBox>
                 <Label text="MY ACCOUNT" styleClass="count-tag"/>
                 <NotificationBell fx:id="notificationBell"/>
@@ -78,7 +78,7 @@
             </ScrollPane>
             <HBox alignment="CENTER_LEFT" spacing="15">
                 <Label fx:id="feedbackLabel" styleClass="feedback" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                <Button text="Back to Home" onAction="#handleHome" styleClass="primary-button" fx:id="backHomeButton">
+                <Button text="Back to Home" onAction="#handleHome" styleClass="secondary-button" fx:id="backHomeButton">
                     <graphic>
                         <org.example.fooddelivery.presentation.UiIcon name="home" size="17"/>
                     </graphic>

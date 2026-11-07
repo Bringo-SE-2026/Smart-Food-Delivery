@@ -22,7 +22,10 @@ public class HelloApplication extends Application {
     public void start(Stage stage) throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("/org/example/fooddelivery/log.fxml"));
         Scene scene = new Scene(fxmlLoader.load(), 900, 550);
-        stage.setTitle("Login");
+        stage.setTitle("BRINGO - Sign In");
+        stage.setMinWidth(820);
+        stage.setMinHeight(500);
+        stage.setResizable(true);
         stage.setScene(scene);
         stage.setOnCloseRequest(event -> {
             stopNotificationWorker();

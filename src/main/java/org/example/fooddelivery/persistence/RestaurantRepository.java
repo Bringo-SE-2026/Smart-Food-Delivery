@@ -34,7 +34,7 @@ public class RestaurantRepository {
             r1.addMenuItem(new MenuItem(1, "Burger", 20.0, true));
             r1.addMenuItem(new MenuItem(2, "Fries", 10.0, false));
 
-            Restaurant r2 = new Restaurant(2, "Pizza Time", false, 32.2225, 35.2560);
+            Restaurant r2 = new Restaurant(2, "Pizza Time", false, 32.2250, 35.2420);
             r2.setCategory("Pizza");
             r2.addMenuItem(new MenuItem(3, "Margarita", 30.0, true));
 
