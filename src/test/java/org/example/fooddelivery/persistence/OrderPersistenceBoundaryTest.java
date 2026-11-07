@@ -326,6 +326,59 @@ class OrderPersistenceBoundaryTest {
         verify(connection).close();
     }
 
+    @Test
+    void testZeroRowOrderSaveRollsBackBeforeItemsIntentsOrCacheChanges() throws Exception {
+        Order pending = busyOrder();
+        Order update = pending.copy();
+        update.setFinalPrice(30);
+        List<Notification> before = orders.notifications().findForRecipient(CUSTOMER);
+        Jdbc jdbc = new Jdbc();
+        when(jdbc.order.executeUpdate()).thenReturn(0);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> orders.saveOrder(update));
+
+        assertInstanceOf(SQLException.class, failure.getCause());
+        assertEquals("Order save did not affect exactly one row.", failure.getCause().getMessage());
+        InOrder transaction = inOrder(jdbc.order, jdbc.connection);
+        transaction.verify(jdbc.order).executeUpdate();
+        transaction.verify(jdbc.connection).rollback();
+        transaction.verify(jdbc.connection).close();
+        verifyNoInteractions(jdbc.deleteItems, jdbc.items, jdbc.intent);
+        verify(jdbc.connection, never()).commit();
+        assertSame(pending, orders.findById(ORDER_ID));
+        assertEquals(25, pending.getFinalPrice());
+        assertEquals(before, orders.notifications().findForRecipient(CUSTOMER));
+    }
+
+    @Test
+    void testZeroRowTerminalOrderSaveRollsBackDriverRelease() throws Exception {
+        Order pending = busyOrder();
+        Driver released = driver(true);
+        Order terminal = cancelled(pending, released);
+        List<Notification> before = orders.notifications().findForRecipient(CUSTOMER);
+        Jdbc jdbc = new Jdbc();
+        when(jdbc.order.executeUpdate()).thenReturn(0);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> orders.releaseDriverAtomically(terminal, released, drivers));
+
+        assertInstanceOf(SQLException.class, failure.getCause());
+        assertEquals("Order save did not affect exactly one row.", failure.getCause().getMessage());
+        InOrder transaction = inOrder(jdbc.driver, jdbc.order, jdbc.connection);
+        transaction.verify(jdbc.driver).executeUpdate();
+        transaction.verify(jdbc.order).executeUpdate();
+        transaction.verify(jdbc.connection).rollback();
+        transaction.verify(jdbc.connection).close();
+        verifyNoInteractions(jdbc.deleteItems, jdbc.items, jdbc.intent);
+        verify(jdbc.connection, never()).commit();
+        assertSame(pending, orders.findById(ORDER_ID));
+        assertEquals(OrderStatus.PENDING, pending.getOrderStatus());
+        assertFalse(pending.getDriver().isAvailable());
+        assertFalse(drivers.findById(released.getDriverID()).isAvailable());
+        assertEquals(before, orders.notifications().findForRecipient(CUSTOMER));
+    }
+
     private static final class Jdbc {
         final Connection connection = mock(Connection.class);
         final PreparedStatement order = mock(PreparedStatement.class);

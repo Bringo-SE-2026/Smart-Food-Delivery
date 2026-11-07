@@ -449,7 +449,11 @@ public class OrderRepository implements OrderStorage {
             if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
             else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
             int written = stmt.executeUpdate();
-            if (insertOnly && written != 1) throw new SQLException("Order insertion did not create one row.");
+            if (written != 1) {
+                throw new SQLException(insertOnly
+                        ? "Order insertion did not create one row."
+                        : "Order save did not affect exactly one row.");
+            }
         }
 
         if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {
