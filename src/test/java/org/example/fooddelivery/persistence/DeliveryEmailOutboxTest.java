@@ -20,7 +20,6 @@ import static org.mockito.Mockito.*;
 
 class DeliveryEmailOutboxTest {
     private static final String RECIPIENT = "customer@example.com";
-    private static final String KEY = "order-delivered/71";
     private static final String SUBJECT = "Your BRINGO order #71 has been delivered";
     private static final String BODY = "Hi Sam, your order #71 from Kitchen has been delivered. Thank you for ordering with BRINGO!";
 
@@ -63,7 +62,7 @@ class DeliveryEmailOutboxTest {
         order.getRestaurant().setName("Changed");
         outbox.dispatchDeliveryEmail();
 
-        verify(sender).send(KEY, RECIPIENT, SUBJECT, BODY);
+        verify(sender).send(RECIPIENT, SUBJECT, BODY);
         assertEquals(1, inbox.findForRecipient(NotificationRepository.customerRecipient(RECIPIENT)).size());
     }
 
@@ -105,7 +104,7 @@ class DeliveryEmailOutboxTest {
 
         assertEquals(OrderStatus.DELIVERED, order.getOrderStatus());
 
-        verify(sender).send(KEY, RECIPIENT, SUBJECT, BODY);
+        verify(sender).send(RECIPIENT, SUBJECT, BODY);
         assertEquals(1, inbox.findForRecipient(NotificationRepository.customerRecipient(RECIPIENT)).size());
     }
 
@@ -124,10 +123,10 @@ class DeliveryEmailOutboxTest {
     }
 
     @Test
-    void testEmailRetryKeepsTheSameKeyAndDoesNotTouchTheReadInboxRecord() {
+    void testEmailRetryKeepsTheSameMessageAndDoesNotTouchTheReadInboxRecord() {
         when(clock.instant()).thenReturn(now);
         doThrow(new IllegalStateException("temporarily offline")).doNothing()
-                .when(sender).send(KEY, RECIPIENT, SUBJECT, BODY);
+                .when(sender).send(RECIPIENT, SUBJECT, BODY);
         NotificationOutbox outbox = new NotificationOutbox(clock, () -> false, sender);
         OrderRepository orders = new OrderRepository(false, outbox);
         installOrder(orders, RECIPIENT);
@@ -138,11 +137,11 @@ class DeliveryEmailOutboxTest {
 
         outbox.dispatchDeliveryEmail();
         outbox.dispatchDeliveryEmail();
-        verify(sender).send(KEY, RECIPIENT, SUBJECT, BODY);
+        verify(sender).send(RECIPIENT, SUBJECT, BODY);
         when(clock.instant()).thenReturn(now.plusSeconds(1));
         outbox.dispatchDeliveryEmail();
 
-        verify(sender, times(2)).send(KEY, RECIPIENT, SUBJECT, BODY);
+        verify(sender, times(2)).send(RECIPIENT, SUBJECT, BODY);
         List<Notification> messages = inbox.findForRecipient(recipient);
         assertEquals(List.of(id), messages.stream().map(Notification::id).toList());
         assertTrue(messages.getFirst().read());
@@ -196,7 +195,7 @@ class DeliveryEmailOutboxTest {
     }
 
     @Test
-    void testDatabaseAcknowledgementFailureRetriesWithTheSameProviderKey() throws SQLException {
+    void testDatabaseAcknowledgementFailureRetriesTheSameSmtpMessage() throws SQLException {
         when(clock.instant()).thenReturn(now);
         DeliveryEmailOutbox outbox = new DeliveryEmailOutbox(clock, sender);
         Connection connection = mock(Connection.class);
@@ -220,7 +219,7 @@ class DeliveryEmailOutboxTest {
         verify(connection, never()).commit();
         outbox.dispatch(true);
 
-        verify(sender, times(2)).send(KEY, RECIPIENT, SUBJECT, BODY);
+        verify(sender, times(2)).send(RECIPIENT, SUBJECT, BODY);
         verify(connection).commit();
     }
 }

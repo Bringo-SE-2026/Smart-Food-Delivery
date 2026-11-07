@@ -123,7 +123,7 @@ final class DeliveryEmailOutbox {
 
     private boolean send(Email email) {
         try {
-            sender.send("order-delivered/" + email.orderId(), email.recipient(), email.subject(), email.body());
+            sender.send(email.recipient(), email.subject(), email.body());
             return true;
         } catch (RuntimeException failure) {
             return false;
