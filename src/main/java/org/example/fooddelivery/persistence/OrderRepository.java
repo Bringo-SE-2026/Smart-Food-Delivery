@@ -298,7 +298,13 @@ public class OrderRepository implements OrderStorage {
         NotificationOutbox.Batch intents = notificationOutbox.prepare(order, notificationObservers);
         boolean database = shouldUseDatabase();
         if (database) saveOrderToDatabase(order, false, intents);
-        cacheOrderInMemory(order);
+        synchronized (orderList) {
+            Order previous = !database && order.getOrderStatus() == OrderStatus.DELIVERED
+                    ? findById(order.getOrderID()) : null;
+            boolean delivered = previous != null && previous.getOrderStatus() == OrderStatus.OUT_FOR_DELIVERY;
+            cacheOrderInMemory(order);
+            if (delivered) notificationOutbox.enqueueDeliveryEmailInMemory(intents);
+        }
         if (!database) notificationOutbox.committedInMemory(intents);
     }
 
@@ -362,6 +368,7 @@ public class OrderRepository implements OrderStorage {
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                if (!insertOnly) notificationOutbox.enqueueDeliveryEmail(conn, intents);
                 executeOrderOnConnection(conn, order, insertOnly);
                 notificationOutbox.enqueue(conn, intents);
                 conn.commit();
@@ -387,6 +394,7 @@ public class OrderRepository implements OrderStorage {
                 try {
                     if (drivers.executeDriverUpsertOnConnection(conn, driver, false) != 1)
                         throw new SQLException("Driver release did not update one row.");
+                    notificationOutbox.enqueueDeliveryEmail(conn, intents);
                     executeOrderOnConnection(conn, order, false);
                     notificationOutbox.enqueue(conn, intents);
                     conn.commit();
@@ -449,7 +457,11 @@ public class OrderRepository implements OrderStorage {
             if (order.getCreatedAt() == null) stmt.setNull(13, Types.TIMESTAMP);
             else stmt.setObject(13, order.getCreatedAt(), Types.TIMESTAMP);
             int written = stmt.executeUpdate();
-            if (insertOnly && written != 1) throw new SQLException("Order insertion did not create one row.");
+            if (written != 1) {
+                throw new SQLException(insertOnly
+                        ? "Order insertion did not create one row."
+                        : "Order save did not affect exactly one row.");
+            }
         }
 
         if (order.getOrderItemList() != null && !order.getOrderItemList().isEmpty()) {

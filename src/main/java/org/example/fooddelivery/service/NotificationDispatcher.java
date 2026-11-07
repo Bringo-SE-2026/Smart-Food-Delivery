@@ -43,6 +43,8 @@ public final class NotificationDispatcher implements AutoCloseable {
         if (closed) return;
         try { outbox.dispatchBatch(batchSize); }
         catch (RuntimeException failure) { LOGGER.log(Level.WARNING, "Notification dispatch will retry ({0})", failure.getClass().getName()); }
+        try { outbox.dispatchDeliveryEmail(); }
+        catch (RuntimeException failure) { LOGGER.log(Level.WARNING, "Delivery email dispatch will retry ({0})", failure.getClass().getName()); }
     }
 
     /** Cancels future ticks. Any running transaction may finish; no JavaFX-thread waiting. */

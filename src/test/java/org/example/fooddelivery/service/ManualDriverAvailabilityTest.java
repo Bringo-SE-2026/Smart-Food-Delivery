@@ -215,7 +215,7 @@ class ManualDriverAvailabilityTest {
         verify(jdbc.write, never()).executeUpdate();
         verify(jdbc.conn).rollback();
         verify(jdbc.conn, never()).commit();
-        verify(jdbc.conn).setAutoCommit(true);
+        verify(jdbc.conn, never()).setAutoCommit(true);
         verify(jdbc.conn).close();
         assertOriginalUnchanged();
     }
@@ -234,7 +234,8 @@ class ManualDriverAvailabilityTest {
         sequence.verify(jdbc.active).executeQuery();
         sequence.verify(jdbc.write).executeUpdate();
         sequence.verify(jdbc.conn).commit();
-        sequence.verify(jdbc.conn).setAutoCommit(true);
+        sequence.verify(jdbc.conn).close();
+        verify(jdbc.conn, never()).setAutoCommit(true);
         verify(jdbc.conn, never()).rollback();
         assertSame(edited, drivers.findById(40));
     }
@@ -265,8 +266,31 @@ class ManualDriverAvailabilityTest {
         jdbc.verifyLockBeforeCheck();
         verify(jdbc.conn).rollback();
         verify(jdbc.conn, never()).commit();
-        verify(jdbc.conn).setAutoCommit(true);
+        verify(jdbc.conn, never()).setAutoCommit(true);
         assertOriginalUnchanged();
+    }
+
+    @Test
+    void testManualEditClosesWithoutImplicitCommitWhenCommitAndRollbackFail() throws Exception {
+        Jdbc jdbc = new Jdbc(false);
+        SQLException commitFailure = new SQLException("Commit unavailable");
+        SQLException rollbackFailure = new SQLException("Rollback unavailable");
+        doThrow(commitFailure).when(jdbc.conn).commit();
+        doThrow(rollbackFailure).when(jdbc.conn).rollback();
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> service.saveDriver(manager, draft(true)));
+
+        assertSame(commitFailure, failure.getCause());
+        assertArrayEquals(new Throwable[]{rollbackFailure}, commitFailure.getSuppressed());
+        assertOriginalUnchanged();
+        jdbc.verifyLockBeforeCheck();
+        InOrder transaction = inOrder(jdbc.write, jdbc.conn);
+        transaction.verify(jdbc.write).executeUpdate();
+        transaction.verify(jdbc.conn).commit();
+        transaction.verify(jdbc.conn).rollback();
+        transaction.verify(jdbc.conn).close();
+        verify(jdbc.conn, never()).setAutoCommit(true);
     }
 
     @Test

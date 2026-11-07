@@ -486,4 +486,117 @@ class CatalogCreationTest {
             assertTrue(db.sql.stream().noneMatch(sql -> sql.contains("LEFT JOIN")));
         }
     }
+
+    @Test
+    void testRestaurantCreationFailureRollsBackWithoutPublishing() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            when(db.values.next()).thenReturn(false);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repo.createRestaurant(restaurant(0, "Missing sequence")));
+
+            assertEquals("Catalogue sequence returned no value.", failure.getCause().getMessage());
+            verify(db.exists, never()).executeQuery();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertRestaurantEquals(before, repo.findById(1));
+            assertNull(repo.findById(50));
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void testMenuItemCreationFailureRollsBackWithoutPublishing() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            when(db.values.next()).thenReturn(false);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(0, "Missing sequence")));
+
+            assertEquals("Catalogue sequence returned no value.", failure.getCause().getMessage());
+            verify(db.exists, never()).executeQuery();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertRestaurantEquals(before, repo.findById(1));
+            assertNull(repo.findById(50));
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void testMenuItemWithNullSequenceCreationFailureRollsBackWithoutPublishing() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            when(db.values.wasNull()).thenReturn(true);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(0, "Unconfigured sequence")));
+
+            assertEquals("Catalogue sequence migration is required.", failure.getCause().getMessage());
+            verify(db.exists, never()).executeQuery();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertRestaurantEquals(before, repo.findById(1));
+            assertNull(repo.findById(50));
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void testRestaurantWithZeroRowsCreationFailureRollsBackWithoutPublishing() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            when(db.insert.executeUpdate()).thenReturn(0);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repo.createRestaurant(restaurant(50, "Not inserted")));
+
+            assertEquals("Restaurant write did not affect exactly one record.", failure.getCause().getMessage());
+            verify(db.insert).executeUpdate();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertRestaurantEquals(before, repo.findById(1));
+            assertNull(repo.findById(50));
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void testMenuItemWithZeroRowsCreationFailureRollsBackWithoutPublishing() throws Exception {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+        try (Jdbc db = new Jdbc()) {
+            when(db.insert.executeUpdate()).thenReturn(0);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repo.createMenuItem(1, item(50, "Not inserted")));
+
+            assertEquals("Menu item write did not affect exactly one record.", failure.getCause().getMessage());
+            verify(db.insert).executeUpdate();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertRestaurantEquals(before, repo.findById(1));
+            assertNull(repo.findById(50));
+            assertEquals(2, repo.getAllRestaurants().size());
+        }
+    }
+
+    @Test
+    void testMenuCreationRejectsMissingParentInMemory() {
+        var repo = RestaurantRepository.createIsolated();
+        Restaurant before = repo.findById(1).copy();
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> repo.createMenuItem(999, item(0, "Missing parent")));
+
+        assertEquals("Restaurant not found.", failure.getMessage());
+        assertNull(repo.findById(999));
+        assertRestaurantEquals(before, repo.findById(1));
+    }
 }

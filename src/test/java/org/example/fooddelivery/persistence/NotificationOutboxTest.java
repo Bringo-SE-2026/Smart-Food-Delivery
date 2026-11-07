@@ -309,12 +309,7 @@ class NotificationOutboxTest {
         final Connection conn = mock(Connection.class);
         final PreparedStatement order = mock(PreparedStatement.class), items = mock(PreparedStatement.class);
         final PreparedStatement intent = mock(PreparedStatement.class), driver = mock(PreparedStatement.class);
-        final PreparedStatement next = mock(PreparedStatement.class), exists = mock(PreparedStatement.class);
-        final ResultSet ids = mock(ResultSet.class), absent = mock(ResultSet.class);
-        final AtomicInteger nextId = new AtomicInteger(100);
-
         OrderJdbc() throws Exception {
-            when(conn.getAutoCommit()).thenReturn(true);
             when(conn.prepareStatement(anyString())).thenAnswer(inv -> {
                 String sql = inv.getArgument(0);
                 if (sql.startsWith("INSERT INTO notification_outbox")) return intent;
@@ -322,33 +317,48 @@ class NotificationOutboxTest {
                 if (sql.startsWith("UPDATE orders SET driver_id")) return order;
                 if (sql.startsWith("INSERT INTO drivers")) return driver;
                 if (sql.contains("order_items")) return items;
-                if (sql.contains("nextval")) return next;
-                if (sql.startsWith("SELECT 1 FROM orders")) return exists;
-                return null;
+                throw new AssertionError("Unexpected order write SQL: " + sql);
             });
             when(order.executeUpdate()).thenReturn(1);
             when(intent.executeUpdate()).thenReturn(1);
             when(driver.executeUpdate()).thenReturn(1);
+            DatabaseConnection.setConnectionSupplier(() -> conn);
+        }
+
+        Connection forCreation(int id) throws SQLException {
+            Connection allocation = mock(Connection.class);
+            PreparedStatement next = mock(PreparedStatement.class), exists = mock(PreparedStatement.class);
+            ResultSet ids = mock(ResultSet.class), absent = mock(ResultSet.class);
+            when(allocation.prepareStatement(
+                    "SELECT nextval(pg_get_serial_sequence('orders', 'order_id'))")).thenReturn(next);
+            when(allocation.prepareStatement("SELECT 1 FROM orders WHERE order_id = ?")).thenReturn(exists);
             when(next.executeQuery()).thenReturn(ids);
             when(ids.next()).thenReturn(true);
-            when(ids.getLong(1)).thenAnswer(inv -> (long) nextId.getAndIncrement());
+            when(ids.getLong(1)).thenReturn((long) id);
             when(exists.executeQuery()).thenReturn(absent);
-            DatabaseConnection.setConnectionSupplier(() -> conn);
+            DatabaseConnection.ConnectionSupplier supplier = mock(DatabaseConnection.ConnectionSupplier.class);
+            when(supplier.get()).thenReturn(allocation, conn).thenThrow(new SQLException("Unexpected connection request"));
+            DatabaseConnection.setConnectionSupplier(supplier);
+            return allocation;
         }
     }
 
     @Test void mockedJdbcAllCreationTypesInsertImmutableIntentsOnTheOrderConnectionBeforeCommit() throws Exception {
-        OrderJdbc jdbc = new OrderJdbc();
         for (int type = 0; type < 3; type++) {
-            clearInvocations(jdbc.conn, jdbc.order, jdbc.intent);
+            OrderJdbc jdbc = new OrderJdbc();
+            Connection allocation = jdbc.forCreation(100 + type);
             Order order = create(type);
-            InOrder transaction = inOrder(jdbc.conn, jdbc.order, jdbc.intent);
+            assertEquals(100 + type, order.getOrderID());
+            InOrder transaction = inOrder(allocation, jdbc.conn, jdbc.order, jdbc.intent);
+            transaction.verify(allocation).close();
             transaction.verify(jdbc.conn).setAutoCommit(false);
             transaction.verify(jdbc.order).executeUpdate();
             transaction.verify(jdbc.intent).setString(1, "customer:outboxcustomer/" + order.getOrderID() + "/PENDING/none");
             transaction.verify(jdbc.intent).setTimestamp(5, Timestamp.from(START));
             transaction.verify(jdbc.intent).executeUpdate();
             transaction.verify(jdbc.conn).commit();
+            transaction.verify(jdbc.conn).close();
+            verify(allocation, never()).commit();
             verify(jdbc.conn, never()).prepareStatement(startsWith("INSERT INTO notifications "));
         }
         assertTrue(messages().isEmpty());
@@ -357,6 +367,7 @@ class NotificationOutboxTest {
 
     @Test void mockedJdbcIntentFailureRollsBackOrderAndCannotNotifyOrMutateCache() throws Exception {
         OrderJdbc jdbc = new OrderJdbc();
+        jdbc.forCreation(100);
         when(jdbc.intent.executeUpdate()).thenThrow(new SQLException("Outbox unavailable"));
         AtomicInteger observers = new AtomicInteger();
         service.addObserver(o -> observers.incrementAndGet());
@@ -373,6 +384,7 @@ class NotificationOutboxTest {
     @Test void mockedJdbcLaterIntentFailureRollsBackPreviouslyInsertedIntentAndOrder() throws Exception {
         service.addObserver(new RestaurantNotifier(inbox));
         OrderJdbc jdbc = new OrderJdbc();
+        jdbc.forCreation(100);
         when(jdbc.intent.executeUpdate()).thenReturn(1).thenThrow(new SQLException("Second recipient failed"));
         assertThrows(IllegalStateException.class, () -> create(0));
         verify(jdbc.intent, times(2)).executeUpdate();
@@ -385,12 +397,17 @@ class NotificationOutboxTest {
 
     @Test void mockedJdbcRuntimeIntentFailureAlsoRollsBackInsteadOfCommittingDuringCleanup() throws Exception {
         OrderJdbc jdbc = new OrderJdbc();
+        Connection allocation = jdbc.forCreation(100);
         when(jdbc.intent.executeUpdate()).thenThrow(new IllegalStateException("Driver wrapper failed"));
         assertThrows(IllegalStateException.class, () -> create(0));
-        InOrder transaction = inOrder(jdbc.conn);
+        InOrder transaction = inOrder(allocation, jdbc.conn);
+        transaction.verify(allocation).close();
+        transaction.verify(jdbc.conn).setAutoCommit(false);
         transaction.verify(jdbc.conn).rollback();
         verify(jdbc.conn, never()).setAutoCommit(true);
-        verify(jdbc.conn, times(2)).close();
+        transaction.verify(jdbc.conn).close();
+        verify(allocation, never()).rollback();
+        verify(allocation, never()).commit();
         verify(jdbc.conn, never()).commit();
         assertEquals(1, orders.getAllOrders().size());
         assertTrue(messages().isEmpty());
@@ -422,6 +439,7 @@ class NotificationOutboxTest {
 
     @Test void mockedJdbcOrderFailureNeverAttemptsToEnqueueOrDeliver() throws Exception {
         OrderJdbc jdbc = new OrderJdbc();
+        jdbc.forCreation(100);
         when(jdbc.order.executeUpdate()).thenThrow(new SQLException("Order write failed"));
         assertThrows(IllegalStateException.class, () -> create(0));
         verify(jdbc.intent, never()).executeUpdate();
@@ -451,20 +469,35 @@ class NotificationOutboxTest {
     @Test void mockedJdbcStatusCancellationAndDeliveryIncludeIntentsAndDoNotDispatchInCaller() throws Exception {
         ManagerServices managers = new ManagerServices(restaurants, orders, drivers, new UserRepository(false));
         Order target = create(0);
-        OrderJdbc jdbc = new OrderJdbc();
+        OrderJdbc confirmed = new OrderJdbc();
         service.updateOrderStatus(target.getOrderID(), OrderStatus.CONFIRMED);
-        verify(jdbc.intent, atLeastOnce()).setString(1, "customer:outboxcustomer/" + target.getOrderID() + "/CONFIRMED/none");
+        verify(confirmed.intent, atLeastOnce()).setString(1,
+                "customer:outboxcustomer/" + target.getOrderID() + "/CONFIRMED/none");
+
+        OrderJdbc creation = new OrderJdbc();
+        creation.forCreation(100);
         Order pending = create(1);
+        OrderJdbc assignment = new OrderJdbc();
         managers.assignDriver(manager, pending.getOrderID(), new NearestDriverStrategy());
         int driverId = pending.getDriver().getDriverID();
+        OrderJdbc cancellation = new OrderJdbc();
         managers.cancelOrder(manager, pending.getOrderID());
-        verify(jdbc.intent, atLeastOnce()).setString(1, "customer:outboxcustomer/" + pending.getOrderID() + "/CANCELLED/" + driverId);
+        verify(cancellation.intent, atLeastOnce()).setString(1,
+                "customer:outboxcustomer/" + pending.getOrderID() + "/CANCELLED/" + driverId);
+
         for (OrderStatus status : List.of(OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.OUT_FOR_DELIVERY)) {
+            OrderJdbc transition = new OrderJdbc();
             service.updateOrderStatus(target.getOrderID(), status);
+            verify(transition.conn).close();
         }
+        OrderJdbc delivery = new OrderJdbc();
         service.updateOrderStatus(target.getOrderID(), OrderStatus.DELIVERED);
-        verify(jdbc.intent, atLeastOnce()).setString(1, "customer:outboxcustomer/" + target.getOrderID() + "/DELIVERED/none");
-        verify(jdbc.conn, never()).prepareStatement(startsWith("INSERT INTO notifications "));
+        verify(delivery.intent, atLeastOnce()).setString(1,
+                "customer:outboxcustomer/" + target.getOrderID() + "/DELIVERED/none");
+        for (OrderJdbc transaction : List.of(confirmed, creation, assignment, cancellation, delivery)) {
+            verify(transaction.conn, never()).prepareStatement(startsWith("INSERT INTO notifications "));
+            verify(transaction.conn).close();
+        }
     }
 
     private class DispatchJdbc {

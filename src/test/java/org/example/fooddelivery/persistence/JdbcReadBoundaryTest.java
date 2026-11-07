@@ -184,4 +184,22 @@ class JdbcReadBoundaryTest {
         assertFalse(orders.isTransactionalWith(new DriverRepository(false) {}));
         assertTrue(orders.isTransactionalWith(drivers));
     }
+
+    @Test
+    void testRestaurantSyncDistinguishesSqlNullCoordinatesFromZero() throws Exception {
+        Row jdbc = new Row();
+        jdbc.values.put("r_name", "Kitchen");
+        RestaurantRepository repository = RestaurantRepository.createIsolated();
+
+        repository.syncFromDatabase();
+
+        Restaurant restored = repository.findById(1);
+        assertNull(restored.getLatitude());
+        assertNull(restored.getLongitude());
+        assertTrue(restored.getMenu().isEmpty());
+        verify(jdbc.result).getDouble("latitude");
+        verify(jdbc.result).getDouble("longitude");
+        verify(jdbc.result).close();
+        verify(jdbc.connection).close();
+    }
 }

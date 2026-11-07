@@ -149,4 +149,42 @@ class OrderCalculationBoundaryTest {
         service.createOrder(customer, restaurant, List.of(new OrderItem(meal, 1)), 3, "Nablus");
         assertEquals(1, inbox.findForRecipient("customer:boundary-customer").size());
     }
+
+    @Test
+    void testRepricingMissingOrderFailsBeforeSaving() {
+        NoSuchElementException failure = assertThrows(NoSuchElementException.class,
+                () -> service.calculateOrderTotal(100, 3, new NormalPricingStrategy()));
+
+        assertEquals("Order not found with ID: 100", failure.getMessage());
+        verify(storage, never()).saveOrder(any());
+    }
+
+    @Test
+    void testDeliveredOrderRejectsRepricingBeforeSaving() {
+        Order delivered = StandardOrder.restoreFromDatabase(100, customer, restaurant,
+                List.of(new OrderItem(meal, 1)), 20, 3, "Nablus", null, 24.5,
+                true, OrderStatus.DELIVERED);
+
+        assertRepricingRejected(delivered);
+    }
+
+    @Test
+    void testPaidOrderOutForDeliveryRejectsRepricingBeforeSaving() {
+        Order paid = StandardOrder.restoreFromDatabase(100, customer, restaurant,
+                List.of(new OrderItem(meal, 1)), 20, 3, "Nablus", null, 24.5,
+                true, OrderStatus.OUT_FOR_DELIVERY);
+
+        assertRepricingRejected(paid);
+    }
+
+    private void assertRepricingRejected(Order order) {
+        when(storage.findById(100)).thenReturn(order);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> service.calculateOrderTotal(100, 3, new NormalPricingStrategy()));
+
+        assertEquals("Delivered, cancelled, or paid orders cannot be modified.", failure.getMessage());
+        assertEquals(24.5, order.getFinalPrice());
+        verify(storage, never()).saveOrder(any());
+    }
 }

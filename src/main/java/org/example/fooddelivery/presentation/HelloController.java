@@ -22,7 +22,6 @@ import org.example.fooddelivery.service.GeocodingService;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import org.example.fooddelivery.service.AuthService;
-import java.util.Locale;
 
 import java.io.IOException;
 import java.net.URL;
@@ -49,9 +48,7 @@ public class HelloController implements Initializable {
     @FXML private Button locationButton;
     @FXML private Label messageLabel;
 
-    private Double selectedLatitude = null;
-    private Double selectedLongitude = null;
-    private String selectedAddress = "";
+    private final RegistrationLocation location = new RegistrationLocation();
 
     private UserRepository userRepository;
     private boolean registering;
@@ -95,14 +92,16 @@ public class HelloController implements Initializable {
             return;
         }
 
-        double lat = selectedLatitude != null ? selectedLatitude : 32.2211;
-        double lon = selectedLongitude != null ? selectedLongitude : 35.2544;
-        String address = (selectedAddress != null && !selectedAddress.isBlank()) ? selectedAddress : "Nablus";
+        RegistrationLocation.Pin pin = location.selected();
+        if (pin == null) {
+            showMessage("Please select your delivery location on the map.", false);
+            return;
+        }
 
         final User newUser;
         try {
-            newUser = new User(email, password, Role.Customer, fullName, phone, lat, lon);
-            newUser.setAddress(address);
+            newUser = new User(email, password, Role.Customer, fullName, phone, pin.latitude(), pin.longitude());
+            newUser.setAddress(pin.address());
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "User registration validation failed.");
             showMessage(UserErrorMessages.message(e, UserErrorMessages.Operation.REGISTER), false);
@@ -129,12 +128,8 @@ public class HelloController implements Initializable {
         Task<User> registerTask = new Task<>() {
             @Override
             protected User call() {
-                if (selectedLatitude != null
-                        && selectedLongitude != null
-                        && (newUser.getAddress() == null
-                        || newUser.getAddress().isBlank()
-                        || newUser.getAddress().startsWith("Location ("))) {
-                    String resolved = GeocodingService.getAddressFromCoordinates(selectedLatitude, selectedLongitude);
+                if (pin.address().startsWith("Location (")) {
+                    String resolved = GeocodingService.getAddressFromCoordinates(pin.latitude(), pin.longitude());
                     if (resolved != null && !resolved.isBlank()) {
                         newUser.setAddress(resolved);
                     }
@@ -166,6 +161,7 @@ public class HelloController implements Initializable {
 
     @FXML
     public void openMapModal() {
+        if (registering) return;
         URL mapUrl = getClass().getResource("/org/example/fooddelivery/MapDialog.fxml");
         if (mapUrl == null) {
             LOGGER.log(Level.WARNING, "MapDialog.fxml not found!");
@@ -191,25 +187,21 @@ public class HelloController implements Initializable {
             stage.showAndWait();
 
             if (dialogController.isConfirmed()) {
-                final double lat = dialogController.getLatitude();
-                final double lon = dialogController.getLongitude();
-                this.selectedLatitude = lat;
-                this.selectedLongitude = lon;
-                this.selectedAddress = String.format(Locale.US, "Location (%.3f, %.3f)", lat, lon);
-                locationButton.setText("Selected: " + selectedAddress);
+                RegistrationLocation.Pin pin = location.select(
+                        dialogController.getLatitude(), dialogController.getLongitude());
+                locationButton.setText("Selected: " + pin.address());
                 locationButton.setStyle("-fx-background-color: #E8F5E9; -fx-background-radius: 10; -fx-border-color: #2E7D32; -fx-border-radius: 10; -fx-border-width: 1.2; -fx-text-fill: #1B5E20; -fx-font-size: 13px; -fx-font-weight: bold; -fx-cursor: hand;");
 
                 Task<String> geoTask = new Task<>() {
                     @Override
                     protected String call() {
-                        return GeocodingService.getAddressFromCoordinates(lat, lon);
+                        return GeocodingService.getAddressFromCoordinates(pin.latitude(), pin.longitude());
                     }
                 };
                 geoTask.setOnSucceeded(ev -> {
                     String resolved = geoTask.getValue();
-                    if (resolved != null && !resolved.isBlank()) {
-                        selectedAddress = resolved;
-                        locationButton.setText("Selected: " + resolved);
+                    if (location.resolve(pin, resolved)) {
+                        locationButton.setText("Selected: " + location.selected().address());
                     }
                 });
                 Thread t = new Thread(geoTask, "bringo-signup-geocoding");
@@ -263,6 +255,7 @@ public class HelloController implements Initializable {
 
     @FXML
     public void goToLogin(ActionEvent event) {
+        if (registering) return;
         URL loginUrl = getClass().getResource("/org/example/fooddelivery/log.fxml");
         if (loginUrl == null) {
             loginUrl = getClass().getResource("/org/example/fooddelivery/login.fxml");
