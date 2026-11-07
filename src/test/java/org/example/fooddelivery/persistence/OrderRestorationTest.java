@@ -4,6 +4,7 @@ import org.example.fooddelivery.domain.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -92,27 +93,41 @@ class OrderRestorationTest {
         if (restored instanceof ScheduledOrder scheduled) assertEquals(HISTORICAL, scheduled.getScheduledDeliveryTime());
     }
 
-    @Test void bothRepositoryReadPathsRestoreEverySubtypeAndStatusUsingOnlyReads() throws Exception {
-        for (String type : List.of("STANDARD", "EXPRESS", "SCHEDULED")) {
-            for (OrderStatus status : OrderStatus.values()) {
-                Rows jdbc = new Rows(type, status.name());
-                OrderRepository repo = new OrderRepository(false);
-                repo.syncFromDatabase();
-                assertEquals(1, repo.getAllOrders().size());
-                assertStoredFields(repo.findById(100), type, status);
-                jdbc.rewind();
-                List<Order> customerOrders = repo.findOrdersByCustomer("customer");
-                assertEquals(1, customerOrders.size());
-                assertStoredFields(customerOrders.get(0), type, status);
-                verify(jdbc.orders, never()).executeUpdate();
-                verify(jdbc.items, never()).executeUpdate();
-                verify(jdbc.orders, never()).executeBatch();
-                verify(jdbc.items, never()).executeBatch();
-                verify(jdbc.conn, never()).commit();
-                verify(jdbc.conn, never()).prepareStatement(contains("INSERT"));
-                verify(jdbc.conn, never()).prepareStatement(contains("UPDATE"));
-                verify(jdbc.conn, never()).prepareStatement(contains("DELETE"));
+    @Test
+    void bothRepositoryReadPathsRestoreEverySubtypeAndStatusUsingOnlyReadsWithoutNotifications() throws Exception {
+        AtomicInteger notifications = new AtomicInteger();
+        Runnable stop = NotificationRepository.shared()
+                .subscribe("customer:customer", notifications::incrementAndGet);
+
+        try {
+            for (String type : List.of("STANDARD", "EXPRESS", "SCHEDULED")) {
+                for (OrderStatus status : OrderStatus.values()) {
+                    Rows jdbc = new Rows(type, status.name());
+                    OrderRepository repo = new OrderRepository(false);
+
+                    repo.syncFromDatabase();
+                    assertEquals(1, repo.getAllOrders().size());
+                    assertStoredFields(repo.findById(100), type, status);
+
+                    jdbc.rewind();
+                    List<Order> customerOrders = repo.findOrdersByCustomer("customer");
+                    assertEquals(1, customerOrders.size());
+                    assertStoredFields(customerOrders.get(0), type, status);
+
+                    verify(jdbc.orders, never()).executeUpdate();
+                    verify(jdbc.items, never()).executeUpdate();
+                    verify(jdbc.orders, never()).executeBatch();
+                    verify(jdbc.items, never()).executeBatch();
+                    verify(jdbc.conn, never()).commit();
+                    verify(jdbc.conn, never()).prepareStatement(contains("INSERT"));
+                    verify(jdbc.conn, never()).prepareStatement(contains("UPDATE"));
+                    verify(jdbc.conn, never()).prepareStatement(contains("DELETE"));
+                }
             }
+
+            assertEquals(0, notifications.get());
+        } finally {
+            stop.run();
         }
     }
 
@@ -138,4 +153,6 @@ class OrderRestorationTest {
         assertEquals(before, repo.getAllOrders());
         verify(missingTime.orders, never()).executeUpdate();
     }
+
+
 }
