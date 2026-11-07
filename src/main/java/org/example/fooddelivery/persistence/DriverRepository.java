@@ -478,11 +478,6 @@ public class DriverRepository {
                     ex.addSuppressed(rollbackEx);
                 }
                 throw ex;
-            } finally {
-                try {
-                    conn.setAutoCommit(true);
-                } catch (SQLException ignored) {
-                }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException(
