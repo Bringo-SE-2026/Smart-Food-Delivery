@@ -34,7 +34,6 @@ import java.util.Locale;
 import org.example.fooddelivery.domain.Notification;
 import org.example.fooddelivery.persistence.NotificationRepository;
 import java.util.Collection;
-import java.util.List;
 
 public final class CustomerServices {
     public static final double DELIVERY_DISTANCE_KM = 3.5;
