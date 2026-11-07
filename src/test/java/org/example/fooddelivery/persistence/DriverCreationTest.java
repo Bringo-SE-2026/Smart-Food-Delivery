@@ -556,4 +556,61 @@ class DriverCreationTest {
         monitored.saveDriverManually(
                 DriverRepository.copyDriver(created), OrderRepository.createIsolated());
     }
+
+    @Test
+    void testDriverSequenceWithoutRowCannotInsertOrPublish() throws Exception {
+        var drivers = new DriverRepository(false);
+        List<Driver> before = List.copyOf(drivers.getAllDrivers());
+        try (Jdbc db = new Jdbc()) {
+            when(db.value.next()).thenReturn(false);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> drivers.createDriver(draft("CAR", "No sequence row")));
+
+            assertEquals("Driver sequence returned no value", failure.getCause().getMessage());
+            verify(db.exists, never()).executeQuery();
+            verify(db.insert, never()).executeUpdate();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertEquals(before, drivers.getAllDrivers());
+        }
+    }
+
+    @Test
+    void testZeroRowDriverInsertRollsBackBeforePublishing() throws Exception {
+        var drivers = new DriverRepository(false);
+        try (Jdbc db = new Jdbc()) {
+            when(db.insert.executeUpdate()).thenReturn(0);
+            Driver driver = draft("CAR", "Not inserted").withId(50);
+
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> drivers.insertDriver(driver));
+
+            assertEquals("Driver creation did not insert exactly one row", failure.getCause().getMessage());
+            verify(db.insert).executeUpdate();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertNull(drivers.findById(50));
+        }
+    }
+
+    @Test
+    void testZeroRowManualDriverUpdateDoesNotPublishDraft() throws Exception {
+        var drivers = new DriverRepository(false);
+        Driver before = DriverRepository.copyDriver(drivers.findById(1));
+        Driver edited = new BicycleDriver(1, "Edited", 2, 3, 8);
+        try (Jdbc db = new Jdbc()) {
+            when(db.update.executeUpdate()).thenReturn(0);
+
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> drivers.saveDriverManually(edited, new OrderRepository(false)));
+
+            assertEquals("Driver not found.", failure.getMessage());
+            verify(db.lockDriver).executeQuery();
+            verify(db.update).executeUpdate();
+            verify(db.conn).rollback();
+            verify(db.conn, never()).commit();
+            assertDriver(before, drivers.findById(1));
+        }
+    }
 }
