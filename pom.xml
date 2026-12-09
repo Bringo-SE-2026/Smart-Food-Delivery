@@ -16,6 +16,7 @@
         <sonar.projectKey>Bringo-SE-2026_Smart-Food-Delivery</sonar.projectKey>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <sonar.coverage.exclusions>**/presentation/**,**/HelloApplication.java,**/Launcher.java</sonar.coverage.exclusions>
     </properties>
 
     <dependencies>
