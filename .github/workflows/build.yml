@@ -38,7 +38,11 @@ jobs:
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
 
+      - name: Install Xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0t64
+
       - name: Build and analyze
+        timeout-minutes: 20
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=Bringo-SE-2026_Smart-Food-Delivery
+        run: xvfb-run -a mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=Bringo-SE-2026_Smart-Food-Delivery
