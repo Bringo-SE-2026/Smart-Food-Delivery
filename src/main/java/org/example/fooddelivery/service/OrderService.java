@@ -115,6 +115,102 @@ public class OrderService {
                                                 List<OrderItem> items,
                                                 double deliveryDistance,
                                                 String deliveryAddress) {
+        validateOrderDetails(customer, restaurant, items, deliveryDistance, deliveryAddress);
+        List<MenuItem> currentMenu = restaurant.getMenu();
+
+        double calculatedTotal = 0.0;
+        int totalQty = 0;
+
+        for (OrderItem item : items) {
+            double unitPrice = validateOrderItem(item, currentMenu);
+
+            try {
+                totalQty = Math.addExact(totalQty, item.getQuantity());
+            } catch (ArithmeticException ex) {
+                throw new IllegalArgumentException("Order item quantity overflow.", ex);
+            }
+
+            double lineTotal = unitPrice * item.getQuantity();
+            calculatedTotal += lineTotal;
+            if (!Double.isFinite(lineTotal) || !Double.isFinite(calculatedTotal) || calculatedTotal > MAX_ORDER_TOTAL) {
+                throw new IllegalArgumentException("Order total numerical overflow.");
+            }
+        }
+        if (calculatedTotal < MINIMUM_ORDER_VALUE) {
+            throw new IllegalArgumentException(
+                    "Order total ($" + calculatedTotal
+                            + ") is below the minimum order value ($"
+                            + MINIMUM_ORDER_VALUE + ")."
+            );
+        }
+
+        return Math.round(calculatedTotal * 100.0) / 100.0;
+    }
+
+    private static double validateOrderItem(OrderItem item, List<MenuItem> currentMenu) {
+        if (item == null || item.getMenuItem() == null) {
+            throw new IllegalArgumentException(
+                    "Invalid menu item found in the order."
+            );
+        }
+
+        MenuItem orderedMenuItem = item.getMenuItem();
+
+        if (!orderedMenuItem.isAvailable()) {
+            throw new IllegalArgumentException(
+                    "Item '" + orderedMenuItem.getName()
+                            + "' is currently unavailable."
+            );
+        }
+
+        if (item.getQuantity() <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid quantity for item '"
+                            + orderedMenuItem.getName()
+                            + "'. Quantity must be greater than zero."
+            );
+        }
+
+        double unitPrice = orderedMenuItem.getPrice();
+        if (!Double.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > MAX_ORDER_TOTAL) {
+            throw new IllegalArgumentException(
+                    "Invalid price for item '" + orderedMenuItem.getName() + "'."
+            );
+        }
+
+        if (currentMenu == null || currentMenu.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
+            );
+        }
+
+        MenuItem liveItem = null;
+        for (MenuItem m : currentMenu) {
+            if (m != null && m.getId() == orderedMenuItem.getId()) {
+                liveItem = m;
+                break;
+            }
+        }
+        if (liveItem == null) {
+            throw new IllegalArgumentException(
+                    "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
+            );
+        }
+        if (!liveItem.isAvailable()) {
+            throw new IllegalArgumentException(
+                    "Item '" + liveItem.getName() + "' is currently unavailable."
+            );
+        }
+        if (Double.compare(liveItem.getPrice(), unitPrice) != 0
+                || !Objects.equals(liveItem.getName(), orderedMenuItem.getName())) {
+            throw new IllegalArgumentException(
+                    "Price discrepancy detected for item '" + liveItem.getName() + "'."
+            );
+        }
+        return unitPrice;
+    }
+
+    private static void validateOrderDetails(User customer, Restaurant restaurant, List<OrderItem> items, double deliveryDistance, String deliveryAddress) {
         if (customer == null) {
             throw new IllegalArgumentException("Customer cannot be null.");
         }
@@ -145,95 +241,6 @@ public class OrderService {
                             + MAX_DELIVERY_RADIUS_KM + " km max)."
             );
         }
-
-        List<MenuItem> currentMenu = restaurant.getMenu();
-
-        double calculatedTotal = 0.0;
-        int totalQty = 0;
-
-        for (OrderItem item : items) {
-            if (item == null || item.getMenuItem() == null) {
-                throw new IllegalArgumentException(
-                        "Invalid menu item found in the order."
-                );
-            }
-
-            MenuItem orderedMenuItem = item.getMenuItem();
-
-            if (!orderedMenuItem.isAvailable()) {
-                throw new IllegalArgumentException(
-                        "Item '" + orderedMenuItem.getName()
-                                + "' is currently unavailable."
-                );
-            }
-
-            if (item.getQuantity() <= 0) {
-                throw new IllegalArgumentException(
-                        "Invalid quantity for item '"
-                                + orderedMenuItem.getName()
-                                + "'. Quantity must be greater than zero."
-                );
-            }
-
-            double unitPrice = orderedMenuItem.getPrice();
-            if (!Double.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > MAX_ORDER_TOTAL) {
-                throw new IllegalArgumentException(
-                        "Invalid price for item '" + orderedMenuItem.getName() + "'."
-                );
-            }
-
-            if (currentMenu == null || currentMenu.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
-                );
-            }
-
-            MenuItem liveItem = null;
-            for (MenuItem m : currentMenu) {
-                if (m != null && m.getId() == orderedMenuItem.getId()) {
-                    liveItem = m;
-                    break;
-                }
-            }
-            if (liveItem == null) {
-                throw new IllegalArgumentException(
-                        "Item '" + orderedMenuItem.getName() + "' is no longer on the restaurant menu."
-                );
-            }
-            if (!liveItem.isAvailable()) {
-                throw new IllegalArgumentException(
-                        "Item '" + liveItem.getName() + "' is currently unavailable."
-                );
-            }
-            if (Double.compare(liveItem.getPrice(), unitPrice) != 0
-                    || !Objects.equals(liveItem.getName(), orderedMenuItem.getName())) {
-                throw new IllegalArgumentException(
-                        "Price discrepancy detected for item '" + liveItem.getName() + "'."
-                );
-            }
-
-            try {
-                totalQty = Math.addExact(totalQty, item.getQuantity());
-            } catch (ArithmeticException ex) {
-                throw new IllegalArgumentException("Order item quantity overflow.", ex);
-            }
-
-            double lineTotal = unitPrice * item.getQuantity();
-            calculatedTotal += lineTotal;
-            if (!Double.isFinite(lineTotal) || !Double.isFinite(calculatedTotal) || calculatedTotal > MAX_ORDER_TOTAL) {
-                throw new IllegalArgumentException("Order total numerical overflow.");
-            }
-        }
-
-        if (calculatedTotal < MINIMUM_ORDER_VALUE) {
-            throw new IllegalArgumentException(
-                    "Order total ($" + calculatedTotal
-                            + ") is below the minimum order value ($"
-                            + MINIMUM_ORDER_VALUE + ")."
-            );
-        }
-
-        return Math.round(calculatedTotal * 100.0) / 100.0;
     }
 
     public Order cancelOrder(int orderId) {
