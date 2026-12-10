@@ -24,12 +24,13 @@ public class CustomerNotifier implements DurableOrderObserver {
     public void update(Order order) {
         if (order == null || !(order.getCustomer() != null) || order.getOrderStatus() == null) return;
         if (order.getCustomer().getUsername() == null || order.getCustomer().getUsername().isBlank()) return;
-        String driver = order.getDriver() == null ? "" : " Driver: " + order.getDriver().getDriverName() + ".";
-        String event = order.getOrderStatus().name() + "/"
-                + (order.getDriver() == null ? "none" : order.getDriver().getDriverID());
-        notifications.publish(NotificationRepository.customerRecipient(order.getCustomer().getUsername()), order.getOrderID(), event,
-                "Order #" + order.getOrderID() + " is now "
-                        + order.getOrderStatus().name().replace('_', ' ') + "." + driver);
+        notifications.publish(
+                NotificationRepository.customerRecipient(
+                        order.getCustomer().getUsername()),
+                order.getOrderID(),
+                NotificationMessageBuilder.buildEvent(order),
+                NotificationMessageBuilder.buildMessage(order)
+        );
         String recipient = order.getCustomer().getUsername().trim();
         if (order.getOrderStatus() == OrderStatus.DELIVERED && order.getRestaurant() != null
                 && recipient.length() <= 254 && recipient.indexOf('@') <= 64

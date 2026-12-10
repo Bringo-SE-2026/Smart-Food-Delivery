@@ -16,12 +16,14 @@ public class RestaurantNotifier implements DurableOrderObserver {
 
     @Override
     public void update(Order order) {
-        if (order == null || !(order.getRestaurant() != null) || order.getOrderStatus() == null) return;
-        String driver = order.getDriver() == null ? "" : " Driver: " + order.getDriver().getDriverName() + ".";
-        String event = order.getOrderStatus().name() + "/"
-                + (order.getDriver() == null ? "none" : order.getDriver().getDriverID());
-        notifications.publish("restaurant:" + order.getRestaurant().getId(), order.getOrderID(), event,
-                "Order #" + order.getOrderID() + " is now "
-                        + order.getOrderStatus().name().replace('_', ' ') + "." + driver);
+        if (order == null || !(order.getRestaurant() != null)
+                || order.getOrderStatus() == null) return;
+
+        notifications.publish(
+                "restaurant:" + order.getRestaurant().getId(),
+                order.getOrderID(),
+                NotificationMessageBuilder.buildEvent(order),
+                NotificationMessageBuilder.buildMessage(order)
+        );
     }
 }
