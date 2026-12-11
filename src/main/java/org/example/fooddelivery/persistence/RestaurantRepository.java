@@ -355,26 +355,32 @@ public class RestaurantRepository {
         }
     }
 
-    private static int allocateDatabaseId(Connection conn, boolean restaurant) throws SQLException {
-        String table = restaurant ? "restaurants" : "menu_items";
-        String column = restaurant ? "restaurant_id" : "item_id";
-        for (int attempt = 0; attempt < 1024; attempt++) {
-            long id;
-            try (PreparedStatement stmt = conn.prepareStatement(
-                    "SELECT nextval(pg_get_serial_sequence('" + table + "', '" + column + "'))");
+
+    private static int allocateDatabaseId(Connection conn, boolean isRestaurant) throws SQLException {
+        String sequenceQuery = isRestaurant
+                ? "SELECT nextval(pg_get_serial_sequence('restaurants', 'restaurant_id'))"
+                : "SELECT nextval(pg_get_serial_sequence('menu_items', 'item_id'))";
+        String existenceQuery = isRestaurant
+                ? "SELECT 1 FROM restaurants WHERE restaurant_id = ?"
+                : "SELECT 1 FROM menu_items WHERE item_id = ?";
+        for (int attempt = 0; attempt < 1024; attempt++) {  long id;
+            try (PreparedStatement stmt = conn.prepareStatement(sequenceQuery);
                  ResultSet rs = stmt.executeQuery()) {
-                if (!rs.next()) throw new SQLException("Catalogue sequence returned no value.");
+                if (!rs.next())
+                    throw new SQLException("Catalogue sequence returned no value.");
                 id = rs.getLong(1);
-                if (rs.wasNull()) throw new SQLException("Catalogue sequence migration is required.");
-            }
-            if (id <= 0 || id > Integer.MAX_VALUE) throw new IllegalStateException("Catalogue ID space exhausted.");
-            try (PreparedStatement stmt = conn.prepareStatement("SELECT 1 FROM " + table + " WHERE " + column + " = ?")) {
+                if (rs.wasNull())
+                    throw new SQLException("Catalogue sequence migration is required."); }
+            if (id <= 0 || id > Integer.MAX_VALUE)
+                throw new IllegalStateException("Catalogue ID space exhausted.");
+            try (PreparedStatement stmt = conn.prepareStatement(existenceQuery)) {
                 stmt.setInt(1, (int) id);
-                try (ResultSet rs = stmt.executeQuery()) { if (!rs.next()) return (int) id; }
-            }
-        }
+                try (ResultSet rs = stmt.executeQuery()) {
+                    if (!rs.next())  return (int) id;
+                } } }
         throw new IllegalStateException("Catalogue sequence overlaps existing IDs; maintenance is required.");
     }
+
 
     @FunctionalInterface private interface Write { void run(Connection conn) throws SQLException; }
 
