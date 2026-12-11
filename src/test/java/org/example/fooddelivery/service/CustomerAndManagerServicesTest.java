@@ -252,7 +252,7 @@ class CustomerAndManagerServicesTest {
         addThreeBurgersToCart();
         Order stdOrder = customerServices.checkout(cust, cart.snapshot(), "Nablus", "Standard", null);
 
-        assertFalse(customerServices.customerOrders().list(cust).isEmpty());
+        assertFalse(customerServices.list(cust).isEmpty());
     }
 
     @Test
@@ -260,7 +260,7 @@ class CustomerAndManagerServicesTest {
         addThreeBurgersToCart();
         Order stdOrder = customerServices.checkout(cust, cart.snapshot(), "Nablus", "Standard", null);
 
-        Order cancelled = customerServices.customerOrders().cancel(cust, stdOrder.getOrderID());
+        Order cancelled = customerServices.cancel(cust, stdOrder.getOrderID());
         assertEquals(OrderStatus.CANCELLED, cancelled.getOrderStatus());
     }
 

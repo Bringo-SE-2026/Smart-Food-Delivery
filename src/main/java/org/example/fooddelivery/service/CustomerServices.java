@@ -1,6 +1,5 @@
 package org.example.fooddelivery.service;
 
-import org.example.fooddelivery.domain.Driver;
 import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.domain.Role;
@@ -314,9 +313,7 @@ public final class CustomerServices {
         }
         return restaurants;
     }
-    public CustomerServices customerOrders() {
-        return this;
-    }
+
     public OrderService orders() {
         return orders;
     }

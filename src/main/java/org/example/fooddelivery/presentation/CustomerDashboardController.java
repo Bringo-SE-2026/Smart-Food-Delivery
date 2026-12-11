@@ -24,7 +24,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import org.example.fooddelivery.domain.Order;
 import org.example.fooddelivery.domain.OrderStatus;
 import org.example.fooddelivery.domain.Restaurant;
 import org.example.fooddelivery.domain.User;
@@ -130,7 +129,7 @@ public class CustomerDashboardController extends CustomerPageController implemen
     private void refreshOrderCounts(User user) {
         if (session != null && user != null && activeOrdersCount != null && completedOrdersCount != null) {
             read(
-                    () -> session.services().customerOrders().list(user),
+                    () -> session.services().list(user),
                     userOrders -> {
                         long active = userOrders.stream()
                                 .filter(o -> o.getOrderStatus() != OrderStatus.DELIVERED && o.getOrderStatus() != OrderStatus.CANCELLED)
