@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import org.example.fooddelivery.domain.MenuItem;
 import org.example.fooddelivery.domain.OrderItem;
@@ -114,6 +115,35 @@ public final class CustomerServices {
             Order savedOrder,
             double[] destCoords,
             boolean profileSyncPending) {
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof SubmissionRecord other)) return false;
+
+            return profileSyncPending == other.profileSyncPending
+                    && Objects.equals(submissionId, other.submissionId)
+                    && Objects.equals(normalizedUsername, other.normalizedUsername)
+                    && Objects.equals(request, other.request)
+                    && Objects.equals(savedOrder, other.savedOrder)
+                    && Arrays.equals(destCoords, other.destCoords);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(
+                    submissionId, normalizedUsername, request, savedOrder, profileSyncPending);
+            return 31 * result + Arrays.hashCode(destCoords);
+        }
+
+        @Override
+        public String toString() {
+            return "SubmissionRecord[submissionId=" + submissionId
+                    + ", normalizedUsername=" + normalizedUsername
+                    + ", request=" + request
+                    + ", savedOrder=" + savedOrder
+                    + ", destCoords=" + Arrays.toString(destCoords)
+                    + ", profileSyncPending=" + profileSyncPending + "]";
+        }
         SubmissionRecord withProfileSyncPending(boolean pending) {
             return new SubmissionRecord(
                     submissionId,
