@@ -443,4 +443,38 @@ class CheckoutRecoveryRegressionTest {
         assertNotEquals(qtyChanged.submissionId(), freshCheckoutSameItems.submissionId(),
                 "A genuinely new checkout after clearing the cart must generate a new submissionId even with identical items");
     }
+
+    private Object submissionRecord(double[] coords, boolean pending)
+            throws ReflectiveOperationException {
+        var lookup = java.lang.invoke.MethodHandles.lookup();
+        var recordType = lookup.findClass(CustomerServices.class.getName() + "$SubmissionRecord");
+        var requestType = lookup.findClass(CustomerServices.class.getName() + "$RequestFingerprint");
+        var constructor = recordType.getDeclaredConstructor(
+                String.class, String.class, requestType, Order.class, double[].class, boolean.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance("submission-1", "customer", null, null, coords, pending);
+    }
+
+    @Test
+    void submissionRecordsWithEqualCoordinatesHaveEqualHashCodes()
+            throws ReflectiveOperationException {
+        var first = submissionRecord(new double[]{32.22, 35.25}, false);
+        var second = submissionRecord(new double[]{32.22, 35.25}, false);
+
+        assertEquals(first, second);
+        assertEquals(first.hashCode(), second.hashCode());
+        assertTrue(first.toString().contains("destCoords=[32.22, 35.25]"));
+    }
+
+    @Test
+    void submissionRecordsDifferWhenCoordinatesOrPendingStatusChange()
+            throws ReflectiveOperationException {
+        var original = submissionRecord(new double[]{32.22, 35.25}, false);
+        var differentLongitude = submissionRecord(new double[]{32.22, 35.26}, false);
+        var differentStatus = submissionRecord(new double[]{32.22, 35.25}, true);
+
+        assertNotEquals(original, differentLongitude);
+        assertNotEquals(original, differentStatus);
+    }
+
 }
