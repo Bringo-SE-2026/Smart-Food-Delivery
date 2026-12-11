@@ -43,6 +43,7 @@ class RestaurantValidationOrderTest {
         Restaurant value = mock(Restaurant.class);
         when(value.getName()).thenReturn(name);
         when(value.getLatitude()).thenReturn(lat); when(value.getLongitude()).thenReturn(lon);
+        when(value.hasUsableCoordinates()).thenCallRealMethod();
         return value;
     }
 
