@@ -120,7 +120,7 @@ public class MyOrdersController extends CustomerPageController {
         CustomerSession currentSession = session;
         cancelOrderButton.setDisable(true);
         read(
-                () -> currentSession.services().customerOrders().list(currentSession.user()),
+                () -> currentSession.services().list(currentSession.user()),
                 result -> {
                     if (!viewState.refreshSucceeded(refresh, result.isEmpty())) return;
                     orders = List.copyOf(result);
@@ -276,7 +276,7 @@ public class MyOrdersController extends CustomerPageController {
         feedbackLabel.setText(viewState.feedback());
         mutate(
                 cancelOrderButton,
-                () -> session.services().customerOrders().cancel(session.user(), id),
+                () -> session.services().cancel(session.user(), id),
                 saved -> {
                     orders = orders.stream().map(o -> o.getOrderID() == id ? saved : o).toList();
                     preferredId = id;
