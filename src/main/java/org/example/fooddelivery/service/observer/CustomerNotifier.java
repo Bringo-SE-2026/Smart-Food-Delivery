@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 public class CustomerNotifier implements DurableOrderObserver {
     private static final Pattern EMAIL = Pattern.compile(
-            "[A-Za-z0-9_+%-]+(?:\\.[A-Za-z0-9_+%-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}");
+            "[A-Za-z0-9_+%-]+(?:\\.[A-Za-z0-9_+%-]+)*+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)++[A-Za-z]{2,63}");
     private final NotificationRepository notifications;
 
     public CustomerNotifier() {
