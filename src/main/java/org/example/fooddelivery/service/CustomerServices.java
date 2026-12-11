@@ -176,14 +176,9 @@ public final class CustomerServices {
     }
 
     public static boolean hasUsableRestaurantCoordinates(Restaurant restaurant) {
-        return restaurant != null
-                && restaurant.getLatitude() != null
-                && restaurant.getLongitude() != null
-                && Double.isFinite(restaurant.getLatitude())
-                && Double.isFinite(restaurant.getLongitude())
-                && restaurant.getLatitude() >= -90.0 && restaurant.getLatitude() <= 90.0
-                && restaurant.getLongitude() >= -180.0 && restaurant.getLongitude() <= 180.0;
+        return restaurant != null && restaurant.hasUsableCoordinates();
     }
+
 
     public static double calculateDeliveryDistance(User customer, Restaurant restaurant, String deliveryAddress) {
         if (!hasUsableRestaurantCoordinates(restaurant)) {

@@ -95,6 +95,16 @@ public class Restaurant {
         }
         this.longitude = longitude;
     }
+    public boolean hasUsableCoordinates() {
+        return getLatitude() != null
+                && getLongitude() != null
+                && Double.isFinite(getLatitude())
+                && Double.isFinite(getLongitude())
+                && getLatitude() >= -90.0
+                && getLatitude() <= 90.0
+                && getLongitude() >= -180.0
+                && getLongitude() <= 180.0;
+    }
     public Restaurant copy() {
         Restaurant copy = new Restaurant(this.id, this.name, this.isOpen,
                 this.category, this.latitude, this.longitude);
