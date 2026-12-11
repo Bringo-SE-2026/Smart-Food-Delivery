@@ -476,5 +476,17 @@ class CheckoutRecoveryRegressionTest {
         assertNotEquals(original, differentLongitude);
         assertNotEquals(original, differentStatus);
     }
+    @Test
+    void submissionRecordEqualsItself() throws ReflectiveOperationException {
+        var record = submissionRecord(new double[]{32.22, 35.25}, false);
 
+        assertTrue(record.equals(record));
+    }
+
+    @Test
+    void submissionRecordRejectsOtherTypes() throws ReflectiveOperationException {
+        var record = submissionRecord(new double[]{32.22, 35.25}, false);
+
+        assertFalse(record.equals(new Object()));
+    }
 }
