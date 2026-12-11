@@ -203,24 +203,7 @@ public class MyOrdersController extends CustomerPageController {
                                                         "dd MMM yyyy, HH:mm",
                                                         Locale.ENGLISH))
                         : order instanceof ExpressOrder ? "Express delivery" : "Standard delivery");
-        orderItems.getChildren().clear();
-        for (OrderItem item : order.getOrderItemList()) {
-            Label quantity = new Label(Integer.toString(item.getQuantity()));
-            quantity.getStyleClass().add("quantity-tag");
-            quantity.setMinWidth(Region.USE_PREF_SIZE);
-            Label name = new Label(item.getMenuItem().getName());
-            name.setWrapText(true);
-            name.setMinWidth(0);
-            name.setMaxWidth(Double.MAX_VALUE);
-            name.getStyleClass().add("receipt-item-name");
-            HBox.setHgrow(name, Priority.ALWAYS);
-            Label value = new Label(money(item.getMenuItem().getPrice() * item.getQuantity()));
-            value.getStyleClass().add("receipt-item-price");
-            value.setMinWidth(Region.USE_PREF_SIZE);
-            HBox row = new HBox(10, quantity, name, value);
-            row.setAlignment(Pos.TOP_LEFT);
-            orderItems.getChildren().add(row);
-        }
+        displayOrderItems(order);
         subtotalValue.setText(money(order.getTotalPrice()));
         deliveryValue.setText(money(order.getDeliveryCharge()));
         double adjustment = order.getPriceAdjustment();
@@ -248,6 +231,32 @@ public class MyOrdersController extends CustomerPageController {
         cancelOrderButton.setVisible(pending);
         cancelOrderButton.setManaged(pending);
         cancelOrderButton.setDisable(!viewState.canCancel(order, isMutating()));
+    }
+
+    private void displayOrderItems(Order order) {
+        orderItems.getChildren().clear();
+        List<OrderItem> items = order.getOrderItemList();
+
+        if (items == null) {
+            return;
+        }
+        for (OrderItem item : items) {
+            Label quantity = new Label(Integer.toString(item.getQuantity()));
+            quantity.getStyleClass().add("quantity-tag");
+            quantity.setMinWidth(Region.USE_PREF_SIZE);
+            Label name = new Label(item.getMenuItem().getName());
+            name.setWrapText(true);
+            name.setMinWidth(0);
+            name.setMaxWidth(Double.MAX_VALUE);
+            name.getStyleClass().add("receipt-item-name");
+            HBox.setHgrow(name, Priority.ALWAYS);
+            Label value = new Label(money(item.getMenuItem().getPrice() * item.getQuantity()));
+            value.getStyleClass().add("receipt-item-price");
+            value.setMinWidth(Region.USE_PREF_SIZE);
+            HBox row = new HBox(10, quantity, name, value);
+            row.setAlignment(Pos.TOP_LEFT);
+            orderItems.getChildren().add(row);
+        }
     }
 
     @FXML
