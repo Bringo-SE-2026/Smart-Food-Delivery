@@ -47,7 +47,8 @@ public final class CustomerServices {
     private final UserRepository users;
     private final DriverRepository drivers;
     private static final Pattern COORD_PATTERN =
-            Pattern.compile("((?:-|(?<![0-9]))\\d++\\.\\d++)\\s*+,\\s*+(-?\\d++\\.\\d++)");
+            Pattern.compile(
+                    "(?<![\\d-])(-?\\d{1,3}\\.\\d{1,16})\\s{0,20},\\s{0,20}(-?\\d{1,3}\\.\\d{1,16})(?!\\d)");
 
     private static final Map<String, double[]> RECOGNIZED_ADDRESS_COORDS = new LinkedHashMap<>();
     private static final Logger LOGGER = Logger.getLogger(CustomerServices.class.getName());
