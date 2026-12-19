@@ -1,0 +1,7 @@
+org.example.fooddelivery
+org.example.fooddelivery.domain
+org.example.fooddelivery.persistence
+org.example.fooddelivery.presentation
+org.example.fooddelivery.service
+org.example.fooddelivery.service.observer
+org.example.fooddelivery.service.strategy
